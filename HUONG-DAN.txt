@@ -1,4 +1,4 @@
-LOCKET LOCAL MEDIA v2 — CÀI BẰNG URL
+LOCKET LOCAL MEDIA v3 — CÀI BẰNG URL
 
 Repo: https://github.com/viethoangfpthcm/alkala
 
@@ -41,7 +41,7 @@ Sau khi sửa trên GitHub, cập nhật Script URL và biên dịch lại cấu
 URL trỏ nhánh main nên thay đổi file trên main có thể thay đổi mã được tải.
 
 GIỚI HẠN
-18 kiểm tra mô phỏng đã đạt cho JS v2. Chưa kiểm thử trực tiếp trên iPhone;
+23 kiểm tra mô phỏng đã đạt cho JS v3. Chưa kiểm thử trực tiếp trên iPhone;
 không cam kết mọi tính năng hay việc gửi nội dung được máy chủ chấp nhận.
 DNS chỉ chặn phân giải; không tự chạy các script này.
 Các hostname dùng chung cho nhiều app. Logic Firebase chỉ sửa URL thuộc
@@ -52,3 +52,26 @@ Tên trường Remote Config đối chiếu với @duyvinh09:
 https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
 Module trong bài bạn đã thử:
 https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam.sgmodule
+
+
+CHẨN ĐOÁN v3
+Đã bổ sung nhận diện header X-Client-Bundle-ID = com.locket.Locket.
+Đây là sửa cho một trường hợp tái hiện bằng dữ liệu mô phỏng; chưa xác nhận
+nguyên nhân thất bại trên iPhone của bạn.
+Script URL của bản này kết thúc bằng locket-local.js?v=3 để tải tài nguyên mới.
+Cập nhật config/module, kiểm tra tên Locket Local Media v3 rồi biên dịch lại.
+Nhật ký chỉ ghi các nhãn cố định [LL3]; không ghi token, URL người dùng,
+header hay nội dung request/response.
+
+Các nhãn cần xem sau khi mở lại Locket:
+[LL3] hook request / hook response: script đã được gọi.
+[LL3] revenuecat request ready: đã nhận diện ứng dụng và xử lý header cache.
+[LL3] revenuecat patched: đã sửa phản hồi RevenueCat.
+[LL3] media patched: đã sửa phản hồi Remote Config cho thư viện/video.
+[LL3] revenuecat skipped identity or subscriber: chưa đủ dữ liệu nhận diện.
+[LL3] media skipped schema hoặc error invalid body or schema: định dạng khác.
+
+Nếu không thấy [LL3], chưa có bằng chứng hook chạy: kiểm tra cấu hình được
+chọn, module bật, HTTPS Decryption và CA trên máy được tin cậy.
+Nếu cả hai nhánh báo patched mà tính năng vẫn thiếu, chưa thể xem là đã sửa
+xong; cần đối chiếu phản hồi/hành vi thực tế. Không kết luận từ dấu tải script.

@@ -1,10 +1,17 @@
-/* Shadowrocket request/response hook, v2. Runs locally; no network calls or logging.
+/* Shadowrocket request/response hook, v3. Runs locally; no network calls.
+ * Diagnostic logs contain fixed labels only, never request/response data.
  * Experimental client-side response override, not an App Store subscription.
  * Keep the private CA key on your device. See HUONG-DAN.txt.
  */
 (function () {
   "use strict";
   var VIDEO_SECONDS = 30;
+
+  function diagnostic(label) {
+    if (typeof console !== "undefined" && typeof console.log === "function") {
+      console.log("[LL3] " + label);
+    }
+  }
 
   function isObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -22,6 +29,13 @@
 
   function hasLocketAgent(headers) {
     return /\bLocket(?:\b|%20)|com\.locket\.Locket/i.test(getHeader(headers, "User-Agent"));
+  }
+
+  function hasLocketIdentity(headers) {
+    // RevenueCat's iOS SDK supplies this even if User-Agent is generic.
+    var bundle = getHeader(headers, "X-Client-Bundle-ID").toLowerCase();
+    if (bundle) return bundle === "com.locket.locket";
+    return hasLocketAgent(headers);
   }
 
   function hasLocketProduct(subscriber) {
@@ -92,14 +106,22 @@
   try {
     var request = typeof $request === "undefined" ? null : $request;
     var response = typeof $response === "undefined" ? null : $response;
+    diagnostic(response ? "hook response" : "hook request");
     if (request && /^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/[^#]+$/.test(request.url || "")) {
       if (successful(response) && typeof response.body === "string") {
         var remoteBody = JSON.parse(response.body);
-        if (mediaConfig(remoteBody)) result = { body: JSON.stringify(remoteBody) };
+        if (mediaConfig(remoteBody)) {
+          result = { body: JSON.stringify(remoteBody) };
+          diagnostic("media patched");
+        } else {
+          diagnostic("media skipped schema");
+        }
+      } else {
+        diagnostic("media skipped status or body");
       }
     } else if (request && /^https:\/\/api\.(?:revenuecat|rc-backup)\.com\/v1\/(?:receipts|subscribers\/[^/?#]+)\/?(?:\?[^#]*)?$/.test(request.url || "")) {
       if (!response) {
-        if (hasLocketAgent(request.headers)) {
+        if (hasLocketIdentity(request.headers)) {
           var requestHeaders = {};
           Object.keys(request.headers || {}).forEach(function (key) {
             if (!/^(x-revenuecat-etag|if-none-match|if-modified-since)$/i.test(key)) {
@@ -107,11 +129,14 @@
             }
           });
           result = { headers: requestHeaders };
+          diagnostic("revenuecat request ready");
+        } else {
+          diagnostic("revenuecat skipped identity");
         }
       } else if (successful(response) && typeof response.body === "string") {
         var body = JSON.parse(response.body);
         var subscriber = isObject(body) && body.subscriber;
-        if (isObject(subscriber) && (hasLocketAgent(request.headers) || hasLocketProduct(subscriber))) {
+        if (isObject(subscriber) && (hasLocketIdentity(request.headers) || (!getHeader(request.headers, "X-Client-Bundle-ID") && hasLocketProduct(subscriber)))) {
           // Refuse an unexpected schema rather than replacing existing data.
           if ((subscriber.subscriptions === undefined || isObject(subscriber.subscriptions)) &&
               (subscriber.entitlements === undefined || isObject(subscriber.entitlements))) {
@@ -141,13 +166,23 @@
               grace_period_expires_date: null
             };
             result = { body: JSON.stringify(body) };
+            diagnostic("revenuecat patched");
+          } else {
+            diagnostic("revenuecat skipped schema");
           }
+        } else {
+          diagnostic("revenuecat skipped identity or subscriber");
         }
+      } else {
+        diagnostic("revenuecat skipped status or body");
       }
+    } else {
+      diagnostic("skipped route");
     }
   } catch (error) {
     // Invalid JSON, error responses and unsupported shapes pass through unchanged.
     result = {};
+    diagnostic("error invalid body or schema");
   }
   $done(result);
 }());
