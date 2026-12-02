@@ -1,0 +1,153 @@
+/* Shadowrocket request/response hook, v2. Runs locally; no network calls or logging.
+ * Experimental client-side response override, not an App Store subscription.
+ * Keep the private CA key on your device. See HUONG-DAN.txt.
+ */
+(function () {
+  "use strict";
+  var VIDEO_SECONDS = 30;
+
+  function isObject(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function getHeader(headers, name) {
+    var names = Object.keys(headers || {});
+    for (var i = 0; i < names.length; i++) {
+      if (names[i].toLowerCase() === name.toLowerCase()) {
+        return String(headers[names[i]]);
+      }
+    }
+    return "";
+  }
+
+  function hasLocketAgent(headers) {
+    return /\bLocket(?:\b|%20)|com\.locket\.Locket/i.test(getHeader(headers, "User-Agent"));
+  }
+
+  function hasLocketProduct(subscriber) {
+    var subscriptions = subscriber.subscriptions;
+    if (isObject(subscriptions) && Object.keys(subscriptions).some(function (key) {
+      return /^locket_[A-Za-z0-9_]+$/.test(key);
+    })) {
+      return true;
+    }
+    var entitlements = subscriber.entitlements;
+    return isObject(entitlements) && Object.keys(entitlements).some(function (key) {
+      var entitlement = entitlements[key];
+      return isObject(entitlement) && /^locket_[A-Za-z0-9_]+$/.test(entitlement.product_identifier || "");
+    });
+  }
+
+  function successful(response) {
+    return response && (response.status === undefined || /^(?:HTTP\/\S+\s+)?200(?:\s|$)/.test(String(response.status)));
+  }
+
+  function configObject(entries, key) {
+    if (entries[key] === undefined || entries[key] === "") return {};
+    var value = typeof entries[key] === "string" ? JSON.parse(entries[key]) : entries[key];
+    if (!isObject(value)) throw new Error("Unexpected Remote Config object");
+    return value;
+  }
+
+  function mediaConfig(body) {
+    if (!isObject(body) || !isObject(body.entries)) return false;
+    var entries = body.entries;
+    // Read all nested values before writing; invalid schemas pass through.
+    var gates = configObject(entries, "feature_gates");
+    var upsell = configObject(entries, "upsell_features");
+    var camera = configObject(entries, "camera");
+    var roll = configObject(entries, "camera_roll");
+    var recording = configObject(entries, "camera_video_recording");
+    if (recording.gold !== undefined && !isObject(recording.gold)) return false;
+
+    ["camera_roll", "longer_video", "video"].forEach(function (key) {
+      gates[key] = "enabled";
+    });
+    upsell.camera_roll = true;
+    ["gold_max_duration", "goldMaxDuration", "max_duration", "maxDuration"].forEach(function (key) {
+      camera[key] = VIDEO_SECONDS;
+      roll[key] = VIDEO_SECONDS;
+    });
+    ["video_max_duration", "videoMaxDuration", "trim_max_duration", "trimMaxDuration", "camera_roll_max_duration"].forEach(function (key) {
+      roll[key] = VIDEO_SECONDS;
+    });
+    recording.gold = recording.gold || {};
+    // This field is in milliseconds; camera/camera_roll use seconds.
+    recording.gold.maximum_duration = VIDEO_SECONDS * 1000;
+    entries.feature_gates = JSON.stringify(gates);
+    entries.upsell_features = JSON.stringify(upsell);
+    entries.camera = JSON.stringify(camera);
+    entries.camera_roll = JSON.stringify(roll);
+    entries.camera_video_recording = JSON.stringify(recording);
+    ["camera_roll_preview_enabled", "camera_roll_video_enabled", "camera_roll_video_upload_enabled", "internal_camera_roll_video_upload_enabled", "longer_camera_roll_videos_enabled", "video_sound_enabled", "microphone_enabled", "camera_microphone_enabled"].forEach(function (key) {
+      entries[key] = "true";
+    });
+    ["camera_roll_video_max_duration", "camera_roll_max_duration", "camera_roll_duration", "max_video_duration", "video_max_duration", "video_trim_max_duration", "trim_max_duration", "gold_max_duration", "goldMaxDuration"].forEach(function (key) {
+      entries[key] = String(VIDEO_SECONDS) + ".0";
+    });
+    return true;
+  }
+
+  var result = {};
+  try {
+    var request = typeof $request === "undefined" ? null : $request;
+    var response = typeof $response === "undefined" ? null : $response;
+    if (request && /^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/[^#]+$/.test(request.url || "")) {
+      if (successful(response) && typeof response.body === "string") {
+        var remoteBody = JSON.parse(response.body);
+        if (mediaConfig(remoteBody)) result = { body: JSON.stringify(remoteBody) };
+      }
+    } else if (request && /^https:\/\/api\.(?:revenuecat|rc-backup)\.com\/v1\/(?:receipts|subscribers\/[^/?#]+)\/?(?:\?[^#]*)?$/.test(request.url || "")) {
+      if (!response) {
+        if (hasLocketAgent(request.headers)) {
+          var requestHeaders = {};
+          Object.keys(request.headers || {}).forEach(function (key) {
+            if (!/^(x-revenuecat-etag|if-none-match|if-modified-since)$/i.test(key)) {
+              requestHeaders[key] = request.headers[key];
+            }
+          });
+          result = { headers: requestHeaders };
+        }
+      } else if (successful(response) && typeof response.body === "string") {
+        var body = JSON.parse(response.body);
+        var subscriber = isObject(body) && body.subscriber;
+        if (isObject(subscriber) && (hasLocketAgent(request.headers) || hasLocketProduct(subscriber))) {
+          // Refuse an unexpected schema rather than replacing existing data.
+          if ((subscriber.subscriptions === undefined || isObject(subscriber.subscriptions)) &&
+              (subscriber.entitlements === undefined || isObject(subscriber.entitlements))) {
+            var product = "locket_1600_1y";
+            var purchased = "2020-01-01T00:00:00Z";
+            var expires = "2099-01-01T00:00:00Z";
+            subscriber.subscriptions = subscriber.subscriptions || {};
+            subscriber.entitlements = subscriber.entitlements || {};
+            subscriber.subscriptions[product] = {
+              purchase_date: purchased,
+              original_purchase_date: purchased,
+              expires_date: expires,
+              grace_period_expires_date: null,
+              billing_issues_detected_at: null,
+              unsubscribe_detected_at: null,
+              refunded_at: null,
+              auto_resume_date: null,
+              period_type: "normal",
+              store: "app_store",
+              ownership_type: "PURCHASED",
+              is_sandbox: true
+            };
+            subscriber.entitlements.Gold = {
+              product_identifier: product,
+              purchase_date: purchased,
+              expires_date: expires,
+              grace_period_expires_date: null
+            };
+            result = { body: JSON.stringify(body) };
+          }
+        }
+      }
+    }
+  } catch (error) {
+    // Invalid JSON, error responses and unsupported shapes pass through unchanged.
+    result = {};
+  }
+  $done(result);
+}());
