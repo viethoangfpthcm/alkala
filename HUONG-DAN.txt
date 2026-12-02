@@ -1,88 +1,83 @@
-LOCKET LOCAL DIAGNOSTIC v7
+LOCKET LOCAL DIAGNOSTIC v8
 
-THAY ĐỔI
-- Thêm 16 chú thích tiếng Việt do bản này soạn riêng trong nhóm
-  “✨ Chú thích riêng”, có emoji và nền chuyển màu.
-- Giữ các nhóm chú thích do phản hồi hiện tại cung cấp. Khi chưa có danh sách
-  từ máy chủ, bổ sung các điều khiển chú thích cục bộ đã đối chiếu.
-- Cập nhật lại không nhân đôi chú thích riêng. Nếu dữ liệu chú thích không
-  đúng cấu trúc, giữ dữ liệu đó và tiếp tục xử lý phần media đang hoạt động.
-- Bật feature_gates.custom_widget_frames và upsell_features.custom_widget_frames.
-  Giữ danh mục/hình khung có sẵn; bản này không tạo hoặc tải khung ảnh mới.
-- Giữ mục tiêu quay 30 giây của v6 cho cả default và gold (30000 ms).
-  Chưa xác nhận tính năng quay 30 giây hay khung widget trên iPhone của bạn.
+ĐÃ XÁC NHẬN
+Bạn đã xác nhận bản v7 hiển thị chú thích riêng và quay được video 30 giây.
+V8 bổ sung bộ chọn preset AI, giữ cấu hình thời lượng và 16 chú thích đó.
+
+THAY ĐỔI v8
+- Bật camera_filter_sheet, show_filter_button, sheet_enabled và
+  allows_custom_filters theo cấu trúc đã đối chiếu từ nguồn @duyvinh09.
+- Thêm hai nhóm vào sheet_filters / filter_groups và bổ sung picker_filters:
+  AI · Dễ thương: cutesy, sticker_face, flower_crown, love_bug.
+  AI · Đổi diện mạo: bowling_ball, blonde_bleached, beard, bob_cut,
+  buns, mohawk, braces, bye_brows.
+- Đây là 12 ID preset có sẵn được tham chiếu. Locket cung cấp tên, hình
+  và phần tạo ảnh. Không thay định nghĩa remote_filters hoặc máy chủ xử lý.
+- Giữ các nhóm/preset sẵn có và tham số khác. Không nhân đôi preset khi
+  xử lý cấu hình lần nữa. Dữ liệu filter không đúng cấu trúc sẽ được giữ
+  nguyên; phần chú thích và thời lượng vẫn tiếp tục xử lý.
+- Hai nhóm chỉ có thể hoạt động nếu bản app/danh mục preset hiện tại có
+  hỗ trợ các ID này. Việc hiển thị nút không chứng minh tạo ảnh AI thành công.
 
 CẬP NHẬT TRÊN IPHONE
-1. Trong Shadowrocket > Config > Modules, cập nhật/thêm module:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=7
-2. Chỉ bật một module Locket. Tên cần thấy: Locket Local Diagnostic v7.
+1. Shadowrocket > Config > Modules: cập nhật/thêm module:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=8
+2. Chỉ bật một module Locket. Tên cần thấy: Locket Local Diagnostic v8.
    Dùng Use Config / Compile Config theo cấu hình hiện tại.
-   Kiểm tra Script URL kết thúc bằng locket-local.js?v=7.
-3. Giữ DNS Tự động, HTTPS Decryption và CA đang được tin cậy như trước.
-   Không cần tạo lại chứng chỉ.
-4. Đóng hẳn Locket, tắt/bật Shadowrocket rồi mở Locket.
-   Chụp/chọn ảnh, mở phần chọn chú thích và tìm “✨ Chú thích riêng”.
-   Nếu cấu hình mới chưa hiện, đợi app tải cấu hình rồi đóng/mở lại Locket.
-   Hook chỉ chạy khi Locket thực sự gửi yêu cầu mạng.
+   Script URL cần kết thúc bằng locket-local.js?v=8.
+3. Giữ DNS Tự động và HTTPS Decryption/CA đang hoạt động.
+4. Mở Locket để app tải cấu hình. Khi đã tải, đóng/mở lại Locket.
+   Tại màn hình camera, mở bộ chọn filter và tìm hai nhóm AI ở trên.
+5. Chọn một preset, thử chụp và tạo ảnh để kiểm tra toàn bộ chức năng.
+   Chưa thử trực tiếp v8 trên iPhone nên chưa khẳng định các preset dùng được.
 
-KIỂM TRA KHI CHƯA THẤY CHÚ THÍCH
-Trên Safari của chính iPhone, mở:
+KHI CHƯA HIỂN THỊ HOẶC KHÔNG TẠO ĐƯỢC ẢNH
+Trong Safari trên iPhone:
 http://locket-local.test/status
-Tiêu đề cần là Diagnostic v7. Những mục cần xem:
+- Tiêu đề Diagnostic v8 xác nhận status hook đang dùng đúng bản.
 - media request cache cleared: hook yêu cầu Firebase đã chạy.
 - media patched: đã sửa một phản hồi UPDATE hợp lệ.
-- captions patched: đã chèn nhóm chú thích riêng vào phản hồi.
-- widget gates patched: đã bật hai cờ khung widget trong phản hồi.
-OBSERVED chỉ xác nhận xử lý cấu hình, chưa chứng minh app đã hiển thị/áp dụng.
-Nếu captions skipped schema tăng, dữ liệu chú thích được giữ nguyên.
-Media response details phân biệt NO_CHANGE, thiếu entries và schema không hợp lệ.
-Không tạo một UPDATE thiếu dữ liệu từ NO_CHANGE để tránh mất cấu hình khác.
+- filters patched: đã cập nhật cấu hình bộ chọn; chưa xác nhận tạo ảnh.
+- filters skipped schema: cấu trúc filter khác dự kiến, dữ liệu đó được giữ nguyên.
+- captions patched: đã cập nhật nhóm 16 chú thích riêng.
+Nếu filters patched chưa tăng, Locket có thể chưa gửi yêu cầu fetch cấu hình.
+Firebase mặc định có minimumFetchInterval 12 giờ; app có thể đặt thời gian khác.
+Đóng/mở app và bỏ header cache không ép được lịch fetch bên trong app.
+Kênh firebaseremoteconfigrealtime là kênh thông báo, khác endpoint fetch.
+Không tạo UPDATE thiếu dữ liệu từ NO_CHANGE.
+Nếu bộ chọn đã hiện nhưng tạo ảnh lỗi, ghi lại thông báo lỗi; không gửi token,
+header xác thực hoặc toàn bộ body yêu cầu.
 
-CÁC CÂU RIÊNG
-1. Đã có mặt, chưa có pin
-2. Bản thân hôm nay vẫn đang chạy thử
-3. Ảnh nét, kế hoạch cuộc đời thì chưa
-4. Não đang tải, mặt đã lên hình
-5. Deadline đang đợi, tôi đang tạo dáng
-6. Thành tựu hôm nay: có ảnh mới
-7. Đăng cho có mặt trong ngày của bạn
-8. Tạm gác drama, đăng tấm đã
-9. Niềm vui bé xíu, chiếm trọn khung hình
-10. Đang tiết kiệm, trừ khoản ăn vặt
-11. Mắt mở cho đủ thủ tục
-12. Tâm hồn cuối tuần, lịch vẫn thứ hai
-13. Trông bình thường, nghĩ đủ thứ
-14. Một chút nhảm, một chút nhớ
-15. Không có nội dung, chỉ có tôi
-16. Nhiệm vụ phụ: làm bạn bật cười
-
-TỰ CHỈNH
-Trong locket-local.js, sửa PERSONAL_CAPTIONS ở đầu file.
+CHÚ THÍCH RIÊNG
+Nhóm “✨ Chú thích riêng” có 16 câu tiếng Việt từ v7.
+Sửa PERSONAL_CAPTIONS ở đầu locket-local.js để thay câu/emoji/màu.
 Mỗi dòng: [id, nội dung, emoji, màu nền 1, màu nền 2].
-Giữ id duy nhất, ổn định; màu dạng #RRGGBB. Không cần thêm URL ảnh.
-Các câu này do bản riêng soạn, không sao chép bộ chú thích mặc định.
-Không có danh mục chính thức đầy đủ để bảo đảm tuyệt đối không trùng câu.
+Giữ id duy nhất, ổn định; màu dạng #RRGGBB.
 
 PHẠM VI VÀ KIỂM TRA
-40 kiểm tra mô phỏng đã đạt: giữ nhóm ngoài, không trùng ID khi cập nhật,
-bỏ qua dữ liệu chú thích lỗi mà vẫn giữ media, giữ tài nguyên khung sẵn có,
-cùng các kiểm tra phạm vi ứng dụng, cache, thời lượng và chẩn đoán trước đó.
-Chưa thử trực tiếp giao diện iPhone cho các bổ sung v7.
-Không thêm tên miền giải mã HTTPS. Không có yêu cầu mạng trong JS.
+44 kiểm tra mô phỏng đã đạt, gồm hợp nhất preset không nhân đôi, giữ
+định nghĩa/tài nguyên filter cũ, bỏ qua schema lỗi và giữ thời lượng 30000 ms
+trên cả hai nhánh default/gold cùng nhóm 16 chú thích.
+Chưa kiểm chứng giao diện và khả năng tạo ảnh AI của v8 trên iPhone.
+Không thêm tên miền giải mã HTTPS. JS không tự gửi yêu cầu mạng.
+Không gửi ảnh đến dịch vụ AI mới hay nhúng API key của bên thứ ba.
+Locket vẫn quản lý việc tạo ảnh và các giới hạn phía máy chủ.
 Chẩn đoán chỉ lưu nhãn cố định, bộ đếm và thời điểm trên iPhone.
 Các sửa đổi phía máy khách không tạo gói đăng ký App Store.
 
 LINK KHÁC
 JS:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=7
-Config độc lập (chỉ dùng khi bạn đang dùng kiểu config này):
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=7
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=8
+Config độc lập (chỉ dùng khi đang dùng kiểu config này):
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=8
 
-NGUỒN ĐỐI CHIẾU CẤU TRÚC
-Các trường overlay_items, static_content và custom_widget_frames:
+NGUỒN ĐỐI CHIẾU
+@duyvinh09 — camera_filter_config, nhóm và ID preset, overlay_items:
 https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
-Cấu hình quay đã đối chiếu cả default và gold:
+Cấu hình quay default/gold:
 https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locket_remote.js
-Firebase iOS SDK (cache và trạng thái fetch):
-https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseRemoteConfig/Sources/RCNConfigFetch.m
-https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseRemoteConfig/Sources/RCNConfigContent.m
+Firebase — fetch interval và real-time:
+https://firebase.google.com/docs/remote-config/ios/get-started#throttling
+https://firebase.google.com/docs/remote-config/ios/real-time
+Google Cloud — Locket Looks sử dụng xử lý ảnh AI:
+https://cloud.google.com/customers/locket
