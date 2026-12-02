@@ -2,7 +2,7 @@
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),path=require("node:path");
 const code=fs.readFileSync(path.join(__dirname,"locket-local.js"),"utf8");
 const defaults=JSON.parse(fs.readFileSync(path.join(__dirname,"src/captions.json"),"utf8"));
-const prefsKey="locket-local.preferences.v1",csrfKey="locket-local.v11.2.csrf",base="http://locket-local.test";
+const prefsKey="locket-local.preferences.v1",csrfKey="locket-local.form-tokens.v1",base="http://locket-local.test";
 const rc={url:"https://api.revenuecat.com/v1/subscribers/test-user",headers:{"User-Agent":"Locket/5188",Authorization:"PRIVATE-TOKEN"}};
 const media={url:"https://firebaseremoteconfig.googleapis.com/v1/projects/locket-4252a/namespaces/firebase:fetch",headers:{}};
 const res=body=>({status:200,body:JSON.stringify(body)});
@@ -18,14 +18,14 @@ function run(request,response,options={}){
 function check(name,fn){fn();checks++;process.stdout.write("PASS "+name+"\n");}
 function save(store,prefs,extra={}){
  run({url:base+"/custom"},undefined,{store});
- const csrf=JSON.parse(store[csrfKey]).value;
+ const csrf=JSON.parse(store[csrfKey]).slice(-1)[0].value;
  return run({url:base+"/custom/save",method:"POST",headers:{Origin:base,...extra.headers},body:new URLSearchParams({csrf,payload:JSON.stringify(prefs),...extra.fields}).toString()},undefined,{store,...extra.options});
 }
 check("full media updates enable the native audience picker without dropping other fields",()=>{
  const input={state:"UPDATE",templateVersion:"keep",entries:{send_to_self_only_mode:"disabled",other:"keep"}};
  const r=run(media,res(input)),body=JSON.parse(r.output.body);
  assert.equal(body.entries.send_to_self_only_mode,"always_enabled");assert.equal(body.entries.other,"keep");assert.equal(body.templateVersion,"keep");
- assert.ok(r.logs.includes("[LL11.2] self-only picker configured"));
+ assert.ok(r.logs.includes("[LL11.3] self-only picker configured"));
 });
 check("private, all and selected-friend posts remain exactly as chosen by native Locket",()=>{
  for(const host of ["api.locketcamera.com","us-central1-locket-4252a.cloudfunctions.net"]){
@@ -68,10 +68,35 @@ check("settings reject cross-origin writes, expired forms and invalid caption da
  const store={[prefsKey]:JSON.stringify({captions:defaults})},original=store[prefsKey];
  assert.equal(save(store,{captions:defaults},{headers:{Origin:"https://evil.test"}}).output.response.status,403);
  assert.equal(save(store,{captions:defaults},{fields:{csrf:"wrong"}}).output.response.status,403);
- run({url:base+"/custom"},undefined,{store});const expired=JSON.parse(store[csrfKey]);expired.expires=FixedDate.now()-1;store[csrfKey]=JSON.stringify(expired);
+ run({url:base+"/custom"},undefined,{store});const pool=JSON.parse(store[csrfKey]),expired=pool[pool.length-1];expired.expires=FixedDate.now()-1;store[csrfKey]=JSON.stringify(pool);
  assert.equal(run({url:base+"/custom/save",method:"POST",headers:{Origin:base},body:new URLSearchParams({csrf:expired.value,payload:JSON.stringify({captions:defaults})}).toString()},undefined,{store}).output.response.status,403);
  for(const captions of [[["a","x","","#BAD","#123456"]],[defaults[0],defaults[0]],Array.from({length:33},(_,i)=>["id_"+i,"x","","#123456","#654321"])])assert.equal(save(store,{captions}).output.response.status,400);
  assert.equal(store[prefsKey],original);
+});
+check("two open editor tabs retain independent tokens and can both save",()=>{
+ const store={};run({url:base+"/custom?v=11.3"},undefined,{store});const first=JSON.parse(store[csrfKey]).slice(-1)[0].value;
+ run({url:base+"/custom?v=11.3"},undefined,{store});const second=JSON.parse(store[csrfKey]).slice(-1)[0].value;assert.notEqual(first,second);
+ function submit(csrf,text){return run({url:base+"/custom/save",method:"POST",headers:{Origin:base,Accept:"application/json"},body:new URLSearchParams({csrf,payload:JSON.stringify({captions:[["mine",text,"✨","#123456","#654321"]]})}).toString()},undefined,{store}).output.response;}
+ assert.equal(JSON.parse(submit(first,"Tab đầu").body).ok,true);assert.equal(JSON.parse(submit(second,"Tab sau").body).ok,true);assert.equal(JSON.parse(store[prefsKey]).captions[0][1],"Tab sau");
+ assert.equal(JSON.parse(submit(first,"Không được ghi đè").body).code,"FORM_TOKEN_INVALID");assert.equal(JSON.parse(store[prefsKey]).captions[0][1],"Tab sau");
+});
+check("fresh token endpoint recovers expired forms and separates origin and storage errors",()=>{
+ const store={};const tokenRequest={url:base+"/custom/token",headers:{Accept:"application/json",Origin:base}};
+ const t=JSON.parse(run(tokenRequest,undefined,{store}).output.response.body);assert.equal(t.ok,true);
+ const pool=JSON.parse(store[csrfKey]);pool.forEach(token=>token.expires=FixedDate.now()-1);store[csrfKey]=JSON.stringify(pool);
+ const data={captions:[["new","Nội dung giữ nguyên","🫶","#123456","#654321"]]};
+ function submit(csrf,options={}){return run({url:base+"/custom/save",method:"POST",headers:{Origin:base,Accept:"application/json",...options.headers},body:new URLSearchParams({csrf,payload:JSON.stringify(data)}).toString()},undefined,{store,...options}).output.response;}
+ assert.equal(JSON.parse(submit(t.csrf).body).code,"FORM_TOKEN_EXPIRED");assert.equal(store[prefsKey],undefined);
+ const fresh=JSON.parse(run(tokenRequest,undefined,{store}).output.response.body);
+ assert.equal(JSON.parse(submit(fresh.csrf,{headers:{Origin:"null"}}).body).code,"FORM_ORIGIN");
+ assert.equal(JSON.parse(submit(fresh.csrf,{failWrite:true}).body).code,"FORM_STORAGE");assert.equal(store[prefsKey],undefined);
+ assert.equal(JSON.parse(submit(fresh.csrf,{headers:{Origin:base+":80"}}).body).ok,true);assert.deepEqual(JSON.parse(store[prefsKey]),data);
+ assert.equal(JSON.parse(run({...tokenRequest,headers:{Origin:"https://evil.test",Accept:"application/json"}},undefined,{store}).output.response.body).code,"FORM_ORIGIN");
+});
+check("form-token storage is bounded while caption saves survive unrelated tab reloads",()=>{
+ const store={};for(let i=0;i<25;i++)run({url:base+"/custom?v=11.3"},undefined,{store});assert.equal(JSON.parse(store[csrfKey]).length,16);
+ assert.equal(save(store,{captions:defaults}).output.response.status,200);const original=store[prefsKey];
+ run({url:base+"/custom?v=11.3"},undefined,{store});assert.equal(store[prefsKey],original);
 });
 check("zero custom captions keeps the native caption controls",()=>{
  const store={};save(store,{captions:[]});
@@ -109,7 +134,7 @@ check("wrong hosts and unrelated apps are untouched",()=>{
 check("status separates configured picker from observed UI and ignores old private counters",()=>{
  const store={"locket-local.v11.event.27":JSON.stringify({count:99,last:"2026-12-02T18:00:00.000Z"})};run(media,res({state:"UPDATE",entries:{}}),{store});const before=JSON.stringify(store);
  const page=run({url:base+"/status"},undefined,{store}).output.response.body;
- assert.ok(page.includes("Locket Local v11.2"));assert.ok(page.includes("self-only picker configured"));assert.equal(page.includes("private server confirmed"),false);assert.equal(page.includes("OBSERVED 99"),false);assert.equal(JSON.stringify(store),before);
+ assert.ok(page.includes("Locket Local v11.3"));assert.ok(page.includes("self-only picker configured"));assert.equal(page.includes("private server confirmed"),false);assert.equal(page.includes("OBSERVED 99"),false);assert.equal(JSON.stringify(store),before);
 });
 check("rewritten config activates under the Firebase 12.8 ETag gate with an unchanged upstream template",()=>{
  // Model the documented SDK gate: setLastETag updates the fetch timestamp only
@@ -133,11 +158,12 @@ check("caption edits change the cache tag while identical output stays stable an
 check("configurations have no posting hooks and retain only media, subscription and local-editor routes",()=>{
  const optional=["locket-diagnostic.sgmodule","remote/locket-local.conf","remote/locket-local.sgmodule","remote/locket-diagnostic.sgmodule"].filter(file=>fs.existsSync(path.join(__dirname,file)));
  for(const file of ["locket-local.conf","locket-local.sgmodule",...optional]){
-  const config=fs.readFileSync(path.join(__dirname,file),"utf8");assert.ok(config.includes("#!name=Locket Local v11.2"));assert.equal(config.includes("locket-private-"),false);assert.equal(config.includes("api.locketcamera.com"),false);assert.equal(config.includes("postMoment"),false);
+  const config=fs.readFileSync(path.join(__dirname,file),"utf8");assert.ok(config.includes("#!name=Locket Local v11.3"));assert.equal(config.includes("locket-private-"),false);assert.equal(config.includes("api.locketcamera.com"),false);assert.equal(config.includes("postMoment"),false);
   const scripts=config.split("\n").filter(l=>l.includes(" = type=http-"));assert.equal(scripts.length,5);
   for(const line of scripts){const pattern=new RegExp(line.match(/,pattern=(.*?),requires-body=/)[1]);assert.equal(pattern.test("https://api.locketcamera.com/postMomentV2"),false);}
-  if(config.includes("script-path=https://"))assert.ok(scripts.every(l=>l.endsWith("locket-local.js?v=11.2")));
+  const local=new RegExp(scripts.find(l=>l.startsWith("locket-status =")).match(/,pattern=(.*?),requires-body=/)[1]);assert.equal(local.test(base+"/custom?v=11.3"),true);assert.equal(local.test(base+"/custom/token"),true);assert.equal(local.test(base+"/custom/save"),true);
+  if(config.includes("script-path=https://"))assert.ok(scripts.every(l=>l.endsWith("locket-local.js?v=11.3")));
  }
  assert.equal(code.includes("function privatePost"),false);assert.equal(code.includes("generateFilteredImage"),false);assert.equal(code.includes("custom_widget_frames"),false);
 });
-process.stdout.write("Passed "+checks+" v11.2 checks. Native picker visibility and real self-only delivery/streaks require iPhone verification.\n");
+process.stdout.write("Passed "+checks+" v11.3 checks. Native picker visibility and real self-only delivery/streaks require iPhone verification.\n");

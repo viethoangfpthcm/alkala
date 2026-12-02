@@ -1,4 +1,4 @@
-LOCKET LOCAL v11.2 — nguồn đối chiếu
+LOCKET LOCAL v11.3 — nguồn đối chiếu
 
 Tham số bật lựa chọn gửi riêng có sẵn:
 https://github.com/duyvinh09/Module_IOS/blob/4c7066f4bc4281131c83dc924e91bab99eaac7bc/js/Locket_Unlocked.js#L588
@@ -12,7 +12,7 @@ https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket
 https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locket_remote.js
 https://leanhminh2104.github.io/blog/tech/nang-locket-gold-shadowrocket/
 
-Bản v11.2 không dùng các hook sửa người nhận/ngày chuỗi của v11. Ứng dụng
+Bản v11.3 không dùng các hook sửa người nhận/ngày chuỗi của v11. Ứng dụng
 xử lý người nhận và cập nhật chuỗi; module không đổi phản hồi hay số chuỗi.
 16 câu chú thích tiếng Việt và trình sửa cục bộ được viết riêng cho bộ này.
 
@@ -24,5 +24,14 @@ activate bỏ qua khi lastETagUpdateTime không mới hơn thời điểm đã �
 Đây là cơ chế SDK đã kiểm chứng trong nguồn chính thức. Chưa biết Locket
 của người dùng nhúng phiên bản Firebase nào; không kết luận đây chắc chắn
 là nguyên nhân duy nhất trên máy chỉ từ nhãn captions patched.
-Bản v11.2 tạo ETag riêng từ nội dung đã sửa, bỏ Content-Length/Encoding
+Bản v11.3 tạo ETag riêng từ nội dung đã sửa, bỏ Content-Length/Encoding
 cũ, giữ nguyên NO_CHANGE và các phản hồi lỗi; không dựng UPDATE thiếu dữ liệu.
+
+Biểu mẫu v11.3:
+Mã cũ chỉ có một giá trị dùng chung và khóa gắn số phiên bản, nên việc mở
+trang khác hoặc cập nhật module có thể vô hiệu hóa biểu mẫu đang chỉnh.
+Mã mới dùng danh sách giới hạn 16 mã dưới khóa ổn định, tự làm mới ngay
+trước lần lưu và chỉ tiêu thụ mã của biểu mẫu vừa lưu. Giữ kiểm tra nguồn
+trang, mã xác thực, giới hạn dữ liệu; không tắt bảo vệ để bỏ lỗi.
+Trình sửa dùng fetch cùng nguồn tới /custom/token và /custom/save. Khi
+có lỗi, chỉ đổi dòng thông báo, không thay trang hoặc ghi đè các ô nhập.

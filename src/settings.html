@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Locket riêng · Tùy chỉnh</title>
+<title>Locket riêng · Tùy chỉnh v11.3</title>
 <style>
 body{font:16px system-ui;background:#101115;color:#f4f4f6;max-width:700px;margin:0 auto;padding:22px 16px 100px}h1{font-size:26px}p{line-height:1.55;color:#c9cbd5}.box,.row{border:1px solid #353843;border-radius:16px;padding:16px;margin:14px 0;background:#191b22}label{display:block;margin:10px 0}input[type=text],textarea{box-sizing:border-box;width:100%;border:1px solid #494d5b;border-radius:9px;background:#11131a;color:#fff;padding:11px;font:inherit}input[type=color]{width:54px;height:38px;border:0;background:transparent}button{border:0;border-radius:10px;background:#f6ce50;color:#151515;font:600 16px system-ui;padding:12px 16px;cursor:pointer}.muted{background:#303440;color:#f0f0f4}.remove{font-size:14px;padding:8px 12px;background:#40252d;color:#ffdce2}.colors{display:flex;align-items:center;gap:12px}.preview{border-radius:16px;text-align:center;padding:16px;margin-top:12px;color:#fff;overflow-wrap:anywhere}.bar{position:fixed;bottom:0;left:0;right:0;background:#101115ec;border-top:1px solid #353843;padding:13px;text-align:center}small{color:#acb0c0}a{color:#a5c8ff}.notice{background:#2b2819;border:1px solid #66542a;padding:14px;border-radius:12px}#status{white-space:pre-wrap}
 </style>
@@ -25,7 +25,7 @@ body{font:16px system-ui;background:#101115;color:#f4f4f6;max-width:700px;margin
 <button type="button" id="restoreDefaults" class="muted">Thêm lại các câu mẫu còn thiếu</button>
 <p id="restoreStatus" role="status"></p>
 <p><a href="/status">Xem trạng thái module</a></p>
-<div class="bar"><button type="submit">Lưu tùy chỉnh</button></div>
+<div class="bar"><p id="saveStatus" role="status" aria-live="polite"></p><button type="submit" id="saveButton">Lưu tùy chỉnh</button></div>
 </form>
 <script>
 const initial=__SETTINGS_JSON__;
@@ -45,9 +45,27 @@ document.getElementById('restoreDefaults').onclick=()=>{
  for(const row of initial.defaults){if(!ids.has(row[0])&&rows.children.length<32){addCaption(row);ids.add(row[0]);added++;}}
  document.getElementById('restoreStatus').textContent=added?'Đã thêm '+added+' câu mẫu. Bấm Lưu tùy chỉnh để áp dụng.':'Các câu mẫu đã có hoặc danh sách đã đủ 32 câu. Nội dung bạn sửa được giữ nguyên.';
 };
-document.getElementById('editor').onsubmit=()=>{
+async function saveDraft(payload){
+ const tokenResponse=await fetch('/custom/token',{cache:'no-store',credentials:'same-origin',headers:{Accept:'application/json'}});
+ const token=await tokenResponse.json();
+ if(!tokenResponse.ok||!token.ok||!token.csrf)throw new Error(token.message||'Chưa làm mới được biểu mẫu. Kiểm tra kết nối Shadowrocket rồi thử lại.');
+ const result=await fetch('/custom/save',{method:'POST',cache:'no-store',credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:new URLSearchParams({csrf:token.csrf,payload}).toString()});
+ const saved=await result.json();
+ if(!result.ok||!saved.ok){const error=new Error(saved.message||'Chưa lưu được. Thử lại sau khi kiểm tra kết nối.');error.code=saved.code;throw error;}
+ return saved;
+}
+document.getElementById('editor').onsubmit=async event=>{
+ event.preventDefault();
  const captions=[...rows.children].map(box=>[box.dataset.id,box.querySelector('.text').value.trim(),box.querySelector('.emoji').value,box.querySelector('.c1').value,box.querySelector('.c2').value]);
- document.getElementById('payload').value=JSON.stringify({captions});
+ const payload=JSON.stringify({captions});document.getElementById('payload').value=payload;
+ const status=document.getElementById('saveStatus'),button=document.getElementById('saveButton');
+ if(button.disabled)return;button.disabled=true;status.textContent='Đang lưu…';
+ try{
+  let saved;
+  try{saved=await saveDraft(payload);}catch(error){if(error.code!=='FORM_TOKEN_EXPIRED'&&error.code!=='FORM_TOKEN_INVALID')throw error;saved=await saveDraft(payload);}
+  status.textContent=saved.message;
+ }catch(error){status.textContent=(error instanceof SyntaxError?'Chưa nhận được phản hồi của bản mới. Kiểm tra module và mở đúng link v11.3.':error.message)+' Nội dung bạn đang chỉnh vẫn ở trên trang.';}
+ finally{button.disabled=false;}
 };
 </script>
 </html>
