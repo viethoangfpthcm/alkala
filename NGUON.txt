@@ -1,20 +1,17 @@
-LOCKET LOCAL v11 — nguồn đối chiếu
+LOCKET LOCAL v11.1 — nguồn đối chiếu
+
+Tham số bật lựa chọn gửi riêng có sẵn:
+https://github.com/duyvinh09/Module_IOS/blob/4c7066f4bc4281131c83dc924e91bab99eaac7bc/js/Locket_Unlocked.js#L588
+Mã này đặt entries.send_to_self_only_mode = "always_enabled".
+Đây là triển khai module tham chiếu của tác giả, không phải tài liệu chính
+thức của Locket. Việc tham số có làm hiện nút trên bản iOS đang dùng hay
+không vẫn cần kiểm tra. Không kết luận nút đã hiện chỉ từ bộ đếm script.
 
 Video/camera roll, tên và đơn vị trường recording, định dạng overlay:
 https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
 https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locket_remote.js
 https://leanhminh2104.github.io/blog/tech/nang-locket-gold-shadowrocket/
 
-Trường postMomentV2: sent_to_self_only, sent_to_all, recipients:
-https://github.com/leanhminh2104/locketlam/blob/1cc48f80a3ad59e1ecbecacbd5358af6f03b55b5/locketlam/modules/moments.py
-https://github.com/hmk8386/locket.js/blob/090c518d809dc7cac48571c8fddf45db8d02ff76/lib/modules/moments.js
-
-Trường ngày thật update_streak_for_yyyymmdd dạng protobuf Int64Value:
-https://github.com/itskevinz/locket-dio/blob/82483204ca8d60f84fff5323701ebf4a8ecbc4fc/api/src/services/LocketPayload/createBasePayload.js
-
-Đây là các triển khai client công khai, không phải tài liệu chính thức xác
-nhận mọi phiên bản iOS hoặc cam kết self-only được tính chuỗi. Cần kiểm tra
-người xem và chuỗi thực tế ở bài thử đầu tiên. Module không giả số chuỗi.
-
-16 câu chú thích tiếng Việt và trang trình sửa cục bộ được viết riêng cho
-bộ này. Bản v11 bỏ các hook AI, backend AI, sửa hồ sơ tài khoản và widget.
+Bản v11.1 không dùng các hook sửa người nhận/ngày chuỗi của v11. Ứng dụng
+xử lý người nhận và cập nhật chuỗi; module không đổi phản hồi hay số chuỗi.
+16 câu chú thích tiếng Việt và trình sửa cục bộ được viết riêng cho bộ này.

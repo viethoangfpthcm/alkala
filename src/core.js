@@ -159,6 +159,10 @@
     ["video_max_duration", "videoMaxDuration", "trim_max_duration", "trimMaxDuration", "camera_roll_max_duration"].forEach(function (key) {
       roll[key] = VIDEO_SECONDS;
     });
+    // Expose Locket's own per-post audience picker; native code sends its choice.
+    // Reference: duyvinh09/Module_IOS, 4c7066f, js/Locket_Unlocked.js.
+    entries.send_to_self_only_mode = "always_enabled";
+    diagnostic("self-only picker configured");
     // This field is in milliseconds; camera/camera_roll use seconds.
     recording.default = recordingBranch(recording.default);
     recording.gold = recordingBranch(recording.gold);

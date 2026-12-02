@@ -15,9 +15,8 @@ body{font:16px system-ui;background:#101115;color:#f4f4f6;max-width:700px;margin
 <input type="hidden" name="payload" id="payload">
 <section class="box">
 <h2>Người xem bài mới</h2>
-<label><input type="checkbox" id="privateMode"> <b>Bật “Chỉ mình tôi”</b></label>
-<p>Khi bật, module đặt ảnh/video gửi mới về chế độ chỉ mình bạn xem. Khi tắt, Locket dùng người nhận bạn chọn trong ứng dụng.</p>
-<small>Chỉ có tác dụng khi Shadowrocket và đúng module đang hoạt động. Với định dạng gửi chưa hỗ trợ, module sẽ chặn gửi. Locket quyết định việc tính chuỗi; lần đầu hãy thử bằng ảnh bình thường và kiểm tra lại.</small>
+<p>Từ v11.1, chọn <b>Riêng tư / Tất cả ngay trong Locket</b> trước khi gửi từng bài. Công tắc ép riêng tư trên trang web của v11 không còn áp dụng.</p>
+<small>Module bật cấu hình lựa chọn có sẵn của ứng dụng. Nút có xuất hiện hay không phụ thuộc phiên bản Locket và lần tải cấu hình mới. Kiểm tra đúng người xem trước khi gửi; việc tính chuỗi do máy chủ Locket quyết định.</small>
 </section>
 <h2>Chú thích riêng</h2>
 <p>Thêm, sửa câu chữ, emoji và hai màu nền. Giữ tối đa 32 câu. Nhóm trong Locket sẽ cập nhật khi ứng dụng tải lại cấu hình.</p>
@@ -29,7 +28,6 @@ body{font:16px system-ui;background:#101115;color:#f4f4f6;max-width:700px;margin
 <script>
 const initial=__SETTINGS_JSON__;
 const rows=document.getElementById('rows');
-document.getElementById('privateMode').checked=initial.privateMode!==false;
 function addCaption(row){
  if(rows.children.length>=32){alert('Tối đa 32 chú thích.');return;}
  const box=document.createElement('section');box.className='row';box.dataset.id=row[0];
@@ -42,7 +40,7 @@ initial.captions.forEach(addCaption);
 document.getElementById('add').onclick=()=>addCaption(['user_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9),'','✨','#6846af','#302052']);
 document.getElementById('editor').onsubmit=()=>{
  const captions=[...rows.children].map(box=>[box.dataset.id,box.querySelector('.text').value.trim(),box.querySelector('.emoji').value,box.querySelector('.c1').value,box.querySelector('.c2').value]);
- document.getElementById('payload').value=JSON.stringify({privateMode:document.getElementById('privateMode').checked,captions});
+ document.getElementById('payload').value=JSON.stringify({captions});
 };
 </script>
 </html>

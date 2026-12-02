@@ -1,22 +1,21 @@
-/* Locket Local v11: 30-second video, camera roll, captions and opt-in self-only posts.
- * No AI backend, image generation hooks, account profile rewriting or network calls.
+/* Locket Local v11.1: 30-second video, camera roll, captions and native audience picker.
+ * No AI backend, image generation hooks, account profile rewriting, posting rewrites or network calls.
  */
 (function () {
   "use strict";
   var VIDEO_SECONDS = 30;
   var DEFAULT_CAPTIONS = [["low_battery", "Đã có mặt, chưa có pin", "🔋", "#243B55", "#141E30"], ["beta_self", "Bản thân hôm nay vẫn đang chạy thử", "🛠️", "#5B247A", "#1B1464"], ["life_plan", "Ảnh nét, kế hoạch cuộc đời thì chưa", "📸", "#134E5E", "#286B57"], ["loading", "Não đang tải, mặt đã lên hình", "🧠", "#403B4A", "#5B4968"], ["deadline", "Deadline đang đợi, tôi đang tạo dáng", "⏳", "#7B1E3C", "#B33752"], ["achievement", "Thành tựu hôm nay: có ảnh mới", "🏆", "#674100", "#946300"], ["check_in", "Đăng cho có mặt trong ngày của bạn", "💌", "#873B72", "#55305D"], ["pause_drama", "Tạm gác drama, đăng tấm đã", "🍿", "#7A2F16", "#A74423"], ["tiny_joy", "Niềm vui bé xíu, chiếm trọn khung hình", "🌱", "#1B5E45", "#287A59"], ["snack", "Đang tiết kiệm, trừ khoản ăn vặt", "🍟", "#8C3A10", "#B45B16"], ["sleepy", "Mắt mở cho đủ thủ tục", "😴", "#37316B", "#514684"], ["weekend", "Tâm hồn cuối tuần, lịch vẫn thứ hai", "🛋️", "#1C4E80", "#356D9B"], ["many_thoughts", "Trông bình thường, nghĩ đủ thứ", "💭", "#455A64", "#263238"], ["little_miss", "Một chút nhảm, một chút nhớ", "🫶", "#8E3153", "#B04C70"], ["no_plot", "Không có nội dung, chỉ có tôi", "🪄", "#5E2587", "#8738A6"], ["side_quest", "Nhiệm vụ phụ: làm bạn bật cười", "🎮", "#174C56", "#24747D"]];
-  var SETTINGS_HTML = "<!doctype html>\n<html lang=\"vi\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<meta name=\"referrer\" content=\"no-referrer\">\n<title>Locket riêng · Tùy chỉnh</title>\n<style>\nbody{font:16px system-ui;background:#101115;color:#f4f4f6;max-width:700px;margin:0 auto;padding:22px 16px 100px}h1{font-size:26px}p{line-height:1.55;color:#c9cbd5}.box,.row{border:1px solid #353843;border-radius:16px;padding:16px;margin:14px 0;background:#191b22}label{display:block;margin:10px 0}input[type=text],textarea{box-sizing:border-box;width:100%;border:1px solid #494d5b;border-radius:9px;background:#11131a;color:#fff;padding:11px;font:inherit}input[type=color]{width:54px;height:38px;border:0;background:transparent}button{border:0;border-radius:10px;background:#f6ce50;color:#151515;font:600 16px system-ui;padding:12px 16px;cursor:pointer}.muted{background:#303440;color:#f0f0f4}.remove{font-size:14px;padding:8px 12px;background:#40252d;color:#ffdce2}.colors{display:flex;align-items:center;gap:12px}.preview{border-radius:16px;text-align:center;padding:16px;margin-top:12px;color:#fff;overflow-wrap:anywhere}.bar{position:fixed;bottom:0;left:0;right:0;background:#101115ec;border-top:1px solid #353843;padding:13px;text-align:center}small{color:#acb0c0}a{color:#a5c8ff}.notice{background:#2b2819;border:1px solid #66542a;padding:14px;border-radius:12px}#status{white-space:pre-wrap}\n</style>\n<h1>Locket riêng</h1>\n<p>Quay 30 giây · ảnh từ thư viện · chú thích của bạn</p>\n<div class=\"notice\">__NOTICE__</div>\n<form id=\"editor\" method=\"post\" action=\"/custom/save\">\n<input type=\"hidden\" name=\"csrf\" value=\"__CSRF__\">\n<input type=\"hidden\" name=\"payload\" id=\"payload\">\n<section class=\"box\">\n<h2>Người xem bài mới</h2>\n<label><input type=\"checkbox\" id=\"privateMode\"> <b>Bật “Chỉ mình tôi”</b></label>\n<p>Khi bật, module đặt ảnh/video gửi mới về chế độ chỉ mình bạn xem. Khi tắt, Locket dùng người nhận bạn chọn trong ứng dụng.</p>\n<small>Chỉ có tác dụng khi Shadowrocket và đúng module đang hoạt động. Với định dạng gửi chưa hỗ trợ, module sẽ chặn gửi. Locket quyết định việc tính chuỗi; lần đầu hãy thử bằng ảnh bình thường và kiểm tra lại.</small>\n</section>\n<h2>Chú thích riêng</h2>\n<p>Thêm, sửa câu chữ, emoji và hai màu nền. Giữ tối đa 32 câu. Nhóm trong Locket sẽ cập nhật khi ứng dụng tải lại cấu hình.</p>\n<div id=\"rows\"></div>\n<button type=\"button\" id=\"add\">＋ Thêm chú thích</button>\n<p><a href=\"/status\">Xem trạng thái module</a></p>\n<div class=\"bar\"><button type=\"submit\">Lưu tùy chỉnh</button></div>\n</form>\n<script>\nconst initial=__SETTINGS_JSON__;\nconst rows=document.getElementById('rows');\ndocument.getElementById('privateMode').checked=initial.privateMode!==false;\nfunction addCaption(row){\n if(rows.children.length>=32){alert('Tối đa 32 chú thích.');return;}\n const box=document.createElement('section');box.className='row';box.dataset.id=row[0];\n box.innerHTML='<label>Câu chú thích<input class=\"text\" type=\"text\" maxlength=\"100\" required></label><label>Emoji<input class=\"emoji\" type=\"text\" maxlength=\"24\"></label><div class=\"colors\"><label>Màu đầu<input class=\"c1\" type=\"color\"></label><label>Màu cuối<input class=\"c2\" type=\"color\"></label><button class=\"remove\" type=\"button\">Xóa câu này</button></div><div class=\"preview\"></div>';\n box.querySelector('.text').value=row[1];box.querySelector('.emoji').value=row[2];box.querySelector('.c1').value=row[3];box.querySelector('.c2').value=row[4];\n function preview(){const p=box.querySelector('.preview');p.textContent=box.querySelector('.emoji').value+' '+box.querySelector('.text').value;p.style.background='linear-gradient(120deg,'+box.querySelector('.c1').value+','+box.querySelector('.c2').value+')';}\n box.addEventListener('input',preview);box.querySelector('.remove').onclick=()=>box.remove();rows.appendChild(box);preview();\n}\ninitial.captions.forEach(addCaption);\ndocument.getElementById('add').onclick=()=>addCaption(['user_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9),'','✨','#6846af','#302052']);\ndocument.getElementById('editor').onsubmit=()=>{\n const captions=[...rows.children].map(box=>[box.dataset.id,box.querySelector('.text').value.trim(),box.querySelector('.emoji').value,box.querySelector('.c1').value,box.querySelector('.c2').value]);\n document.getElementById('payload').value=JSON.stringify({privateMode:document.getElementById('privateMode').checked,captions});\n};\n</script>\n</html>\n";
+  var SETTINGS_HTML = "<!doctype html>\n<html lang=\"vi\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<meta name=\"referrer\" content=\"no-referrer\">\n<title>Locket riêng · Tùy chỉnh</title>\n<style>\nbody{font:16px system-ui;background:#101115;color:#f4f4f6;max-width:700px;margin:0 auto;padding:22px 16px 100px}h1{font-size:26px}p{line-height:1.55;color:#c9cbd5}.box,.row{border:1px solid #353843;border-radius:16px;padding:16px;margin:14px 0;background:#191b22}label{display:block;margin:10px 0}input[type=text],textarea{box-sizing:border-box;width:100%;border:1px solid #494d5b;border-radius:9px;background:#11131a;color:#fff;padding:11px;font:inherit}input[type=color]{width:54px;height:38px;border:0;background:transparent}button{border:0;border-radius:10px;background:#f6ce50;color:#151515;font:600 16px system-ui;padding:12px 16px;cursor:pointer}.muted{background:#303440;color:#f0f0f4}.remove{font-size:14px;padding:8px 12px;background:#40252d;color:#ffdce2}.colors{display:flex;align-items:center;gap:12px}.preview{border-radius:16px;text-align:center;padding:16px;margin-top:12px;color:#fff;overflow-wrap:anywhere}.bar{position:fixed;bottom:0;left:0;right:0;background:#101115ec;border-top:1px solid #353843;padding:13px;text-align:center}small{color:#acb0c0}a{color:#a5c8ff}.notice{background:#2b2819;border:1px solid #66542a;padding:14px;border-radius:12px}#status{white-space:pre-wrap}\n</style>\n<h1>Locket riêng</h1>\n<p>Quay 30 giây · ảnh từ thư viện · chú thích của bạn</p>\n<div class=\"notice\">__NOTICE__</div>\n<form id=\"editor\" method=\"post\" action=\"/custom/save\">\n<input type=\"hidden\" name=\"csrf\" value=\"__CSRF__\">\n<input type=\"hidden\" name=\"payload\" id=\"payload\">\n<section class=\"box\">\n<h2>Người xem bài mới</h2>\n<p>Từ v11.1, chọn <b>Riêng tư / Tất cả ngay trong Locket</b> trước khi gửi từng bài. Công tắc ép riêng tư trên trang web của v11 không còn áp dụng.</p>\n<small>Module bật cấu hình lựa chọn có sẵn của ứng dụng. Nút có xuất hiện hay không phụ thuộc phiên bản Locket và lần tải cấu hình mới. Kiểm tra đúng người xem trước khi gửi; việc tính chuỗi do máy chủ Locket quyết định.</small>\n</section>\n<h2>Chú thích riêng</h2>\n<p>Thêm, sửa câu chữ, emoji và hai màu nền. Giữ tối đa 32 câu. Nhóm trong Locket sẽ cập nhật khi ứng dụng tải lại cấu hình.</p>\n<div id=\"rows\"></div>\n<button type=\"button\" id=\"add\">＋ Thêm chú thích</button>\n<p><a href=\"/status\">Xem trạng thái module</a></p>\n<div class=\"bar\"><button type=\"submit\">Lưu tùy chỉnh</button></div>\n</form>\n<script>\nconst initial=__SETTINGS_JSON__;\nconst rows=document.getElementById('rows');\nfunction addCaption(row){\n if(rows.children.length>=32){alert('Tối đa 32 chú thích.');return;}\n const box=document.createElement('section');box.className='row';box.dataset.id=row[0];\n box.innerHTML='<label>Câu chú thích<input class=\"text\" type=\"text\" maxlength=\"100\" required></label><label>Emoji<input class=\"emoji\" type=\"text\" maxlength=\"24\"></label><div class=\"colors\"><label>Màu đầu<input class=\"c1\" type=\"color\"></label><label>Màu cuối<input class=\"c2\" type=\"color\"></label><button class=\"remove\" type=\"button\">Xóa câu này</button></div><div class=\"preview\"></div>';\n box.querySelector('.text').value=row[1];box.querySelector('.emoji').value=row[2];box.querySelector('.c1').value=row[3];box.querySelector('.c2').value=row[4];\n function preview(){const p=box.querySelector('.preview');p.textContent=box.querySelector('.emoji').value+' '+box.querySelector('.text').value;p.style.background='linear-gradient(120deg,'+box.querySelector('.c1').value+','+box.querySelector('.c2').value+')';}\n box.addEventListener('input',preview);box.querySelector('.remove').onclick=()=>box.remove();rows.appendChild(box);preview();\n}\ninitial.captions.forEach(addCaption);\ndocument.getElementById('add').onclick=()=>addCaption(['user_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9),'','✨','#6846af','#302052']);\ndocument.getElementById('editor').onsubmit=()=>{\n const captions=[...rows.children].map(box=>[box.dataset.id,box.querySelector('.text').value.trim(),box.querySelector('.emoji').value,box.querySelector('.c1').value,box.querySelector('.c2').value]);\n document.getElementById('payload').value=JSON.stringify({captions});\n};\n</script>\n</html>\n";
   var PREF_KEY = "locket-local.preferences.v1";
-  var CSRF_KEY = "locket-local.v11.csrf";
-  var DIAGNOSTIC_PREFIX = "locket-local.v11.event.";
+  var CSRF_KEY = "locket-local.v11.1.csrf";
+  var DIAGNOSTIC_PREFIX = "locket-local.v11.1.event.";
   var EVENTS = ["hook request", "hook response", "revenuecat request ready", "revenuecat patched",
     "revenuecat skipped identity", "revenuecat skipped identity or subscriber", "revenuecat skipped schema",
     "revenuecat skipped status or body", "media request cache cleared", "media patched", "media skipped schema",
     "media skipped status or body", "media state NO_CHANGE", "media state EMPTY_CONFIG", "media state NO_TEMPLATE",
     "media missing state", "media unsupported state", "media invalid root", "media missing entries", "media invalid entries",
     "media invalid recording", "media response without full update", "captions patched", "captions skipped schema",
-    "private request prepared", "private request blocked", "private request accepted", "private server confirmed",
-    "private confirmation missing", "private server rejected", "settings saved", "error invalid body or schema", "skipped route"];
+    "self-only picker configured", "settings saved", "error invalid body or schema", "skipped route"];
   var done = false;
 
   function finish(value) { if (!done) { done = true; $done(value); } }
@@ -31,7 +30,7 @@
   function diagnostic(label) {
     var index = EVENTS.indexOf(label);
     if (index < 0) return;
-    if (typeof console !== "undefined") console.log("[LL11] " + label);
+    if (typeof console !== "undefined") console.log("[LL11.1] " + label);
     try {
       var old = readEvent(index);
       $persistentStore.write(JSON.stringify({ count: old ? Math.min(old.count + 1, 1000000) : 1, last: new Date().toISOString() }), DIAGNOSTIC_PREFIX + index);
@@ -52,12 +51,13 @@
   function readPreferences() {
     try {
       var raw = $persistentStore.read(PREF_KEY);
-      if (!raw) return { privateMode: false, captions: DEFAULT_CAPTIONS };
+      if (!raw) return { captions: DEFAULT_CAPTIONS };
       var p = JSON.parse(raw);
-      if (isObject(p) && typeof p.privateMode === "boolean" && validCaptions(p.captions)) return p;
+      // Preserve v11 captions, but never carry its global audience override forward.
+      if (isObject(p) && validCaptions(p.captions)) return { captions: p.captions };
     } catch (error) {}
-    // Ambiguous/corrupt settings must not silently turn a private post public.
-    return { privateMode: null, captions: DEFAULT_CAPTIONS, invalid: true };
+    // Preferences now affect captions only; posting audiences belong to Locket.
+    return { captions: DEFAULT_CAPTIONS, invalid: true };
   }
   function response(status, body, contentType) {
     return { response: { status: status, headers: { "Content-Type": contentType || "text/html; charset=utf-8", "Cache-Control": "no-store" }, body: body } };
@@ -67,7 +67,7 @@
     if ($persistentStore.write(JSON.stringify({ value: nonce, expires: Date.now() + 600000 }), CSRF_KEY) === false) throw new Error("Storage unavailable");
     var prefs = readPreferences();
     var safeJSON = JSON.stringify(prefs).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-    var message = prefs.invalid ? "Cấu hình lưu bị lỗi. Các yêu cầu gửi bài sẽ bị chặn cho đến khi bạn lưu lại tùy chỉnh." : notice;
+    var message = prefs.invalid ? "Không đọc được chú thích đã lưu. Đang dùng bộ mặc định; bạn có thể chỉnh và lưu lại." : notice;
     return response(200, SETTINGS_HTML.replace("__SETTINGS_JSON__", function () { return safeJSON; })
       .replace("__CSRF__", function () { return nonce; }).replace("__NOTICE__", function () { return message; }));
   }
@@ -87,77 +87,25 @@
       if (!isObject(csrf) || fields.csrf !== csrf.value || typeof csrf.expires !== "number" || Date.now() > csrf.expires ||
           (origin && origin !== "http://locket-local.test")) return response(403, "Biểu mẫu đã hết hạn. Mở lại http://locket-local.test/custom rồi lưu lại.");
       var prefs = JSON.parse(fields.payload);
-      if (!isObject(prefs) || typeof prefs.privateMode !== "boolean" || !validCaptions(prefs.captions)) return response(400, "Chú thích chưa hợp lệ. Giữ tối đa 32 câu, mỗi câu tối đa 100 ký tự, màu dạng #RRGGBB.");
-      if ($persistentStore.write(JSON.stringify({ privateMode: prefs.privateMode, captions: prefs.captions }), PREF_KEY) === false) throw new Error("Write failed");
+      if (!isObject(prefs) || !validCaptions(prefs.captions)) return response(400, "Chú thích chưa hợp lệ. Giữ tối đa 32 câu, mỗi câu tối đa 100 ký tự, màu dạng #RRGGBB.");
+      if ($persistentStore.write(JSON.stringify({ captions: prefs.captions }), PREF_KEY) === false) throw new Error("Write failed");
       $persistentStore.write("", CSRF_KEY);
       diagnostic("settings saved");
-      return settingsPage("Đã lưu. Chế độ người xem có hiệu lực với lần gửi tiếp theo. Chú thích trong Locket đổi khi ứng dụng tải cấu hình mới.");
+      return settingsPage("Đã lưu chú thích. Locket cập nhật khi ứng dụng tải cấu hình mới. Người xem được chọn trực tiếp trong Locket.");
     } catch (error) { return response(400, "Chưa lưu được. Mở lại trang tùy chỉnh và kiểm tra nội dung."); }
   }
   function statusPage() {
     var p = readPreferences();
-    var html = '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Locket Local v11</title>' +
+    var html = '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Locket Local v11.1</title>' +
       '<style>body{font:16px system-ui;background:#111;color:#eee;margin:22px}article{border:1px solid #444;padding:12px;border-radius:12px;margin:10px 0}a{color:#9cc8ff}small{color:#aaa}</style>' +
-      '<h1>Locket Local v11</h1><p>Quay 30 giây · ảnh thư viện · chú thích</p><p><a href="/custom">Chỉnh chú thích và chế độ chỉ mình tôi</a></p>' +
-      '<p>Chỉ mình tôi: <b>' + (p.privateMode === true ? 'BẬT' : p.privateMode === false ? 'TẮT — dùng người nhận trong Locket' : 'CẤU HÌNH LỖI — chặn gửi') + '</b></p>' +
-      '<p>Số chú thích riêng: ' + p.captions.length + '</p><p>OBSERVED chỉ xác nhận nhánh script đã chạy. Chế độ riêng tư và việc giữ chuỗi cần kiểm tra trên Locket; chuỗi do máy chủ quyết định.</p>';
+      '<h1>Locket Local v11.1</h1><p>Quay 30 giây · ảnh thư viện · chú thích</p><p><a href="/custom">Chỉnh chú thích</a></p>' +
+      '<p>Chọn <b>Riêng tư / Tất cả trực tiếp trong Locket</b>. Công tắc ép riêng tư trên web của v11 không còn áp dụng.</p>' +
+      '<p>Số chú thích riêng: ' + p.captions.length + '</p><p>self-only picker configured chỉ xác nhận đã ghi cấu hình bật lựa chọn, không chứng minh nút đã xuất hiện, bài đã riêng tư hoặc chuỗi đã tăng. Kiểm tra trên Locket.</p>';
     EVENTS.forEach(function (label, index) {
       var e = readEvent(index);
       if (e) html += '<article>' + label + '<br><b>OBSERVED ' + e.count + '</b><br><small>' + e.last + '</small></article>';
     });
-    return response(200, html + '<p>Chỉ lưu tùy chỉnh của bạn và nhãn/bộ đếm/thời điểm. Không lưu ảnh, URL ảnh, token hay nội dung bài gửi.</p></html>');
-  }
-  function blockPrivate() {
-    diagnostic("private request blocked");
-    return response(409, JSON.stringify({ error: { status: "FAILED_PRECONDITION", message: "Private mode blocked an unsupported post. Open http://locket-local.test/custom" },
-      result: { status: 409, errors: ["PRIVATE_MODE_BLOCKED"] } }), "application/json; charset=utf-8");
-  }
-  function todayVietnam() {
-    var d = new Date(Date.now() + 7 * 3600000);
-    return String(d.getUTCFullYear()) + ("0" + (d.getUTCMonth() + 1)).slice(-2) + ("0" + d.getUTCDate()).slice(-2);
-  }
-  function privatePost(request, prefs) {
-    if (prefs.privateMode === false) return {};
-    try {
-      if (prefs.privateMode !== true || !/^https:\/\/(?:api\.locketcamera\.com|us-central1-locket-4252a\.cloudfunctions\.net)\/postMomentV2\/?$/.test(request.url || "") ||
-          String(request.method || "").toUpperCase() !== "POST" || typeof request.body !== "string" || request.body.length > 1048576) return blockPrivate();
-      var encoding = getHeader(request.headers, "Content-Encoding");
-      if (encoding && encoding.toLowerCase() !== "identity") return blockPrivate();
-      var contentType = getHeader(request.headers, "Content-Type");
-      if (contentType && !/^application\/json(?:\s*;|$)/i.test(contentType)) return blockPrivate();
-      var body = JSON.parse(request.body), data = isObject(body) && body.data;
-      if (!isObject(data) || typeof data.thumbnail_url !== "string" || !/^https:\/\//.test(data.thumbnail_url) ||
-          (data.recipients !== undefined && !Array.isArray(data.recipients)) ||
-          (data.sent_to_all !== undefined && typeof data.sent_to_all !== "boolean") ||
-          (data.sent_to_self_only !== undefined && typeof data.sent_to_self_only !== "boolean")) return blockPrivate();
-      var known = ["sent_to_all", "sent_to_self_only", "recipients"];
-      var audience = /recipient|audience|sent.?to|group|visibility|private|privacy|receiver|friend|share|public|destination|target|channel/i;
-      var unknownAudience = Object.keys(body).some(function (key) { return audience.test(key); }) ||
-        Object.keys(data).some(function (key) { return audience.test(key) && known.indexOf(key) < 0; });
-      if (unknownAudience) return blockPrivate();
-      data.sent_to_self_only = true;
-      data.sent_to_all = false;
-      data.recipients = [];
-      // Request today's real server-side update; never edit streak responses/counters.
-      if (data.update_streak_for_yyyymmdd === undefined && data.restore_streak_for_yyyymmdd === undefined) {
-        data.update_streak_for_yyyymmdd = { value: todayVietnam(), "@type": "type.googleapis.com/google.protobuf.Int64Value" };
-      }
-      var headers = {};
-      Object.keys(request.headers || {}).forEach(function (key) { if (key.toLowerCase() !== "content-length") headers[key] = request.headers[key]; });
-      diagnostic("private request prepared");
-      return { body: JSON.stringify(body), headers: headers };
-    } catch (error) { return blockPrivate(); }
-  }
-  function observePrivate(responseValue) {
-    try {
-      var b = JSON.parse(responseValue.body);
-      if (!successful(responseValue) || !isObject(b) || !isObject(b.result) || b.result.status !== 200 || b.error || b.result.error ||
-          (Array.isArray(b.result.errors) ? b.result.errors.length : b.result.errors)) { diagnostic("private server rejected"); return; }
-      diagnostic("private request accepted");
-      var d = b.result.data;
-      if (isObject(d) && d.sent_to_self_only === true && d.sent_to_all === false && Array.isArray(d.recipients) && !d.recipients.length) diagnostic("private server confirmed");
-      else diagnostic("private confirmation missing");
-    } catch (error) { diagnostic("private server rejected"); }
+    return response(200, html + '<p>Chỉ lưu tùy chỉnh chú thích và nhãn/bộ đếm/thời điểm. Không lưu ảnh, URL ảnh, token hay nội dung bài gửi.</p></html>');
   }
 
   function isObject(value) {
@@ -321,6 +269,10 @@
     ["video_max_duration", "videoMaxDuration", "trim_max_duration", "trimMaxDuration", "camera_roll_max_duration"].forEach(function (key) {
       roll[key] = VIDEO_SECONDS;
     });
+    // Expose Locket's own per-post audience picker; native code sends its choice.
+    // Reference: duyvinh09/Module_IOS, 4c7066f, js/Locket_Unlocked.js.
+    entries.send_to_self_only_mode = "always_enabled";
+    diagnostic("self-only picker configured");
     // This field is in milliseconds; camera/camera_roll use seconds.
     recording.default = recordingBranch(recording.default);
     recording.gold = recordingBranch(recording.gold);
@@ -368,18 +320,11 @@
 
   var request = typeof $request === "undefined" ? null : $request;
   var reply = typeof $response === "undefined" ? null : $response;
-  var prefs, post = request && /^https:\/\/(?:api\.locketcamera\.com|us-central1-locket-4252a\.cloudfunctions\.net)\/postMoment[^/?#]*\/?(?:\?[^#]*)?$/.test(request.url || "");
   try {
     if (request && /^http:\/\/locket-local\.test\/custom\/?$/.test(request.url || "")) return finish(settingsPage("Các tùy chỉnh chỉ lưu trên iPhone của bạn."));
     if (request && request.url === "http://locket-local.test/custom/save") return finish(savePreferences(request));
     if (request && /^http:\/\/locket-local\.test\/status(?:\?[^#]*)?$/.test(request.url || "")) return finish(statusPage());
     diagnostic(reply ? "hook response" : "hook request");
-    if (post) {
-      prefs = readPreferences();
-      if (!reply) return finish(privatePost(request, prefs));
-      if (prefs.privateMode === true) observePrivate(reply);
-      return finish({});
-    }
     if (request && /^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/[^#]+$/.test(request.url || "")) {
       if (!reply) {
         var headers = {};
@@ -397,7 +342,6 @@
     diagnostic("skipped route"); finish({});
   } catch (error) {
     diagnostic("error invalid body or schema");
-    if (post && !reply) return finish(blockPrivate());
     if (request && /^http:\/\/locket-local\.test\//.test(request.url || "")) return finish(response(500, "Chưa đọc/lưu được tùy chỉnh. Kiểm tra module và mở lại trang."));
     finish({});
   }
