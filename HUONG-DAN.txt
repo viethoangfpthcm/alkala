@@ -1,59 +1,54 @@
-LOCKET LOCAL DIAGNOSTIC v10.3 — đọc status/errors bên trong result
+LOCKET LOCAL DIAGNOSTIC v10.4 — đọc từ lỗi của mã 431
 
-VÌ SAO CẦN BẢN NÀY
-Ảnh v10.2 cho thấy result.status là số và result có một mảng chuỗi chưa
-nhận diện tên. HTTP bên ngoài vẫn là 200. Bản trước đã che cả mã status,
-nên chưa biết đây có phải lỗi được bọc trong một phản hồi HTTP 200 hay không.
-Chưa xác nhận tên mảng chuỗi đó là errors; v10.3 bổ sung nhận diện tên này.
+ĐÃ QUAN SÁT TRÊN IPHONE
+getFilters: HTTP 200, result.status = 200.
+generateFilteredImage: HTTP 200, result.status = 431, errors là mảng chuỗi.
+Giao diện vẫn khóa Gold. Đây là lỗi ở lớp giao thức ứng dụng; không suy
+ra ý nghĩa HTTP 431 vì HTTP thực tế của yêu cầu này là 200.
+Chưa có bảng mã Locket đáng tin cậy xác nhận riêng số 431 có nghĩa gì.
 
-THAY ĐỔI
-- Hiện giá trị số 0..9999 ở các trường status/code/status_code/statusCode
-  thuộc các envelope giao thức: root, result, data, result.data.
-- Không hiện số trong UID, ID, hồ sơ người dùng hay các trường khác.
-- Nhận diện errors/errorMessages/error_messages/validation_errors/
-  validationErrors/non_field_errors; chỉ phân loại thông báo thành nhãn
-  cố định, vẫn không lưu nguyên văn thông báo.
-- Kiểm tra các envelope lồng nhau ngay cả khi status ngoài là 200.
-- Không coi errors=[] là lỗi và không tự coi có result là tạo ảnh thành công.
-- Giữ bộ đếm cũ; các nhãn mới được thêm cuối để không đổi chỉ số.
-- Hai phản hồi AI vẫn giữ nguyên, không sửa status, errors hoặc giả lập ảnh.
+THAY ĐỔI v10.4
+- Nhận diện mã có dấu gạch dưới/camel case, ví dụ NOT_GOLD hoặc userNotGold,
+  để không bỏ sót từ Gold chỉ vì cách viết mã.
+- Thêm phần AI generation error words / AI catalog error words.
+  Chỉ giữ các từ thuộc danh sách cố định trong mã; các từ khác thành [hidden].
+  Loại URL và email trước khi tách từ. Không lưu token, ID, URL, ảnh hoặc
+  nguyên văn thông báo lỗi. Giữ tối đa 3 dòng, 40 từ mỗi dòng.
+- Mục này là từ khóa đã che, không phải bản sao đầy đủ của thông báo.
+- Snapshot từ khóa chỉ giữ phản hồi mới nhất và được xóa nội dung khi
+  phản hồi mới không có lỗi. Bộ đếm và mã status cũ vẫn giữ lịch sử.
+- Giữ nguyên cả hai phản hồi AI, không thay 431 thành 200 hoặc giả lập ảnh.
 
-CẬP NHẬT
-1. Shadowrocket > Config > Modules, cập nhật/thêm:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=10.3
-2. Use Config / Compile Config. Script URL kết thúc locket-local.js?v=10.3.
+CẬP NHẬT VÀ ĐỌC KẾT QUẢ
+1. Shadowrocket > Config > Modules:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=10.4
+2. Use Config / Compile Config. Script URL kết thúc locket-local.js?v=10.4.
 3. Khởi động lại kết nối, mở Locket và thử hiệu ứng một lần.
 4. Safari trên iPhone:
 http://locket-local.test/status
-5. Tiêu đề cần v10.3. Gửi ảnh phần AI generation cùng result shape,
-   đặc biệt dòng $.result.status và các nhãn error nếu xuất hiện.
+5. Tìm AI generation error words. Gửi dòng từ khóa và thời gian Latest response.
+Ví dụ minh họa NOT_GOLD sẽ hiện not gold; chưa biết phản hồi thật của bạn
+có nội dung này hay không. Không gán trước ý nghĩa cho mã 431.
 
-ĐỌC KẾT QUẢ
-protocol status 403 chỉ cho biết mã số thực tế trong envelope, chưa tự
-chứng minh lý do từ chối là Gold. Cần đối chiếu nhãn thông báo lỗi.
-error mentions subscription nghĩa là một thông báo lỗi có nhắc Gold/gói
-đăng ký/premium; thông báo nguyên văn đã bị che.
-wrapped error list present nghĩa là tìm được một danh sách lỗi không rỗng.
-wrapped status 2xx / non-2xx là phân nhóm mã, không tự cấp quyền tài khoản.
-Bộ đếm giữ lịch sử; xem thời điểm mới nhất và snapshot mới nhất.
-Tên key ngoài danh sách vẫn là [other]; mọi URL, UID, ID và nội dung ảnh
-vẫn bị che. Một số giá trị state và boolean được giữ để chẩn đoán.
-Không kết luận AI đã hoạt động chỉ từ các bộ đếm.
+GIỚI HẠN
+Các bản trước đã sửa cấu hình filter/hồ sơ nhưng giao diện vẫn khóa.
+V10.3 đã chứng minh tác vụ tạo ảnh nhận lỗi 431 trong result.
+V10.4 chỉ bổ sung cách đọc lỗi, chưa phải bản mở được AI.
+Nếu máy chủ yêu cầu quyền Gold thực, sửa phản hồi cục bộ không tự cấp
+quyền tạo ảnh. Cần biết thông báo lỗi trước khi kết luận nguyên nhân.
+Không chuyển ảnh/yêu cầu sang một backend AI khác trong bản này.
 
 KIỂM TRA
-67 kiểm tra mô phỏng đã đạt, gồm HTTP 200 bọc result.status=403/errors,
-errors rỗng, lỗi lồng nhau, chỉ hiện số ở đúng trường giao thức và giữ bí
-mật dữ liệu riêng. Chưa kiểm chứng v10.3 trên iPhone.
-Đây là bản sửa bộ chẩn đoán, chưa phải bản đã mở được AI.
-Các thay đổi Gold/hồ sơ/filter trước đã được ghi nhận chạy nhưng hiệu ứng
-vẫn khóa trên iPhone của bạn. Chưa tìm được cách khắc phục đã kiểm chứng.
-Nếu máy chủ đòi quyền Gold thật, JSON cục bộ không tự tạo quyền đó.
+71 kiểm tra mô phỏng đã đạt, gồm mã lỗi viết với underscore/camel case,
+ẩn tên/email/URL/token, giữ từ phủ định not, xóa từ khóa cũ khi phản hồi mới
+không lỗi, từ chối dữ liệu store không hợp lệ và giữ phản hồi AI nguyên bản.
+Chưa kiểm chứng v10.4 trên iPhone.
 
 LINK KHÁC
 JS:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=10.3
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=10.4
 Config độc lập:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=10.3
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=10.4
 
 NGUỒN CÁC NHÁNH CŨ
 LAMDev x duyvinh09:
@@ -62,4 +57,4 @@ https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocke
 https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locketlam.js
 @duyvinh09:
 https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
-Hai endpoint AI và cấu trúc result/status được đối chiếu từ ảnh bạn cung cấp.
+Hai endpoint AI và mã ứng dụng 431 được đối chiếu từ ảnh bạn cung cấp.

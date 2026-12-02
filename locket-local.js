@@ -1,4 +1,4 @@
-/* Shadowrocket request/response hook, v10.3. Runs locally; no network calls.
+/* Shadowrocket request/response hook, v10.4. Runs locally; no network calls.
  * Diagnostic logs contain fixed labels only, never request/response data.
  * Experimental client-side response override, not an App Store subscription.
  * Keep the private CA key on your device. See HUONG-DAN.txt.
@@ -90,6 +90,47 @@
     "requires_subscription", "gold_required", "free", "gold", "active", "inactive", "expired", "ready"];
   var AI_SHAPE_TYPES = ["object", "array", "string hidden", "URL hidden", "number hidden", "true", "false", "null", "unavailable"];
   AI_SAFE_STATES.forEach(function (state) { AI_SHAPE_TYPES.push("state " + state); });
+  var AI_ERROR_WORDS = ("gold premium subscription subscribed subscriber not no is user required requires require missing invalid expired " +
+    "unauthorized unauthenticated forbidden denied permission unavailable limit quota reached exceeded filter preset image generation generate " +
+    "failed failure error token auth authentication authorization request unknown internal unsupported argument access account paid free trial " +
+    "feature disabled enabled busy try again later too many requests rate exhausted blocked has have does do cannot needs need to be a an the " +
+    "this for with and or only please you are must your of on in payment credits balance enough insufficient minimum maximum app check " +
+    "appcheck attestation validation verification device integrity client version outdated unverified state precondition resource found bad " +
+    "valid authenticate service subscriptionrequired goldrequired notgold notsubscribed locket").split(" ");
+
+  function errorWordsKey(prefix) { return "locket-local.v10.errorwords." + (prefix === "AI catalog" ? "catalog" : "generation"); }
+
+  function saveAiWords(prefix, messages) {
+    try {
+      if (typeof $persistentStore === "undefined" || typeof $persistentStore.write !== "function") return;
+      var rows = messages.slice(0, 3).map(function (message) {
+        var clean = message.replace(/(?:https?:\/\/|gs:\/\/|www\.)\S+|\S+@\S+/gi, " REDACTED ")
+          .replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+        var tokens = clean.match(/[a-z]+/g) || [];
+        var output = [];
+        tokens.slice(0, 80).forEach(function (word) {
+          var safe = AI_ERROR_WORDS.indexOf(word) >= 0 ? word : "[hidden]";
+          if (safe !== "[hidden]" || output[output.length - 1] !== safe) output.push(safe);
+        });
+        return output.slice(0, 40);
+      });
+      $persistentStore.write(JSON.stringify({ last: new Date().toISOString(), rows: rows }), errorWordsKey(prefix));
+    } catch (error) {}
+  }
+
+  function readAiWords(prefix) {
+    try {
+      if (typeof $persistentStore === "undefined" || typeof $persistentStore.read !== "function") return null;
+      var value = JSON.parse($persistentStore.read(errorWordsKey(prefix)) || "null");
+      if (!isObject(value) || typeof value.last !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value.last) ||
+          !Array.isArray(value.rows) || value.rows.length > 3 || value.rows.some(function (row) {
+            return !Array.isArray(row) || row.length > 40 || row.some(function (word) {
+              return AI_ERROR_WORDS.indexOf(word) < 0 && word !== "[hidden]";
+            });
+          })) return null;
+      return value;
+    } catch (error) { return null; }
+  }
 
   function protocolStatusPath(path) {
     var parent = path.slice(0, -1).join(".");
@@ -165,7 +206,7 @@
 
   function diagnostic(label) {
     if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[LL10.3] " + label);
+      console.log("[LL10.4] " + label);
     }
     // One bounded key per fixed event; never store URLs, headers, IDs or bodies.
     try {
@@ -184,9 +225,9 @@
   function diagnosticPage() {
     var storageAvailable = typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function";
     var html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">' +
-      '<title>Locket Local Diagnostic v10.3</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
+      '<title>Locket Local Diagnostic v10.4</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
       'h1{font-size:23px}article{border:1px solid #444;border-radius:10px;padding:12px;margin:10px 0}' +
-      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v10.3</h1>' +
+      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v10.4</h1>' +
       '<p>This page confirms the local status hook ran. It does not prove Gold works.</p>' +
       '<p>Recording target: 30 seconds for both default and gold branches when media is patched.</p>' +
       '<p>Filter status confirms picker configuration only. Image generation still depends on Locket and its preset catalog.</p>' +
@@ -212,6 +253,11 @@
         html += '<small>Latest response (UTC): ' + shape.last + '</small><pre style="white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #444;padding:12px">' +
           shape.rows.map(function (row) { return row.path.join(".") + ": " + row.type; }).join("\n") + '</pre>';
       } else html += '<p>No redacted shape saved yet.</p>';
+      var words = readAiWords(prefix);
+      html += '<h4>' + prefix + ' error words</h4><p>Only words from a fixed vocabulary are shown. [hidden] replaces other text; this is not the full message.</p>';
+      if (words && words.rows.length) html += '<small>Latest response (UTC): ' + words.last + '</small><pre style="white-space:pre-wrap">' +
+        words.rows.map(function (row) { return row.join(" "); }).join("\n") + '</pre>';
+      else html += '<p>No error words saved for the latest observed response.</p>';
     });
     html += '<details><summary>Configuration and account counters</summary>';
     ["revenuecat patched", "account hook response", "account profile gold patched", "account profile skipped identity", "account profile skipped schema", "media request cache cleared", "media patched", "captions patched", "widget gates patched", "filters patched", "filter theme gate patched", "filters skipped schema"].forEach(function (label) {
@@ -230,7 +276,7 @@
     DIAGNOSTIC_EVENTS.forEach(function (label, index) {
       html += eventCard(label, index);
     });
-    html += '</details><p>Only fixed event labels, counts, timestamps and redacted response shapes are kept on this device. Values such as IDs, URLs and messages are hidden. Unknown field names are hidden too.</p></html>';
+    html += '</details><p>Only fixed event labels, counts, timestamps, redacted response shapes and fixed-vocabulary error words are kept on this device. IDs, URLs and original messages are hidden. Unknown field names are hidden too.</p></html>';
     return { response: {
       status: 200,
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
@@ -342,12 +388,12 @@
     var status = String(response.status === undefined ? "" : response.status).match(/^(?:HTTP\/\S+\s+)?(\d{3})(?:\s|$)/);
     var code = status ? status[1] : "";
     record(code ? (["200", "400", "401", "403", "404", "409", "429", "500", "502", "503"].indexOf(code) >= 0 ? "HTTP " + code : "HTTP other") : "HTTP unavailable");
-    if (typeof response.body !== "string" || !response.body.length) { saveAiShape(prefix, undefined); record("body missing"); return; }
+    if (typeof response.body !== "string" || !response.body.length) { saveAiWords(prefix, []); saveAiShape(prefix, undefined); record("body missing"); return; }
     var body;
     try { body = JSON.parse(response.body); }
-    catch (error) { saveAiShape(prefix, undefined); record("body not JSON"); return; }
+    catch (error) { saveAiWords(prefix, []); saveAiShape(prefix, undefined); record("body not JSON"); return; }
     saveAiShape(prefix, body);
-    if (!isObject(body)) { record("JSON unexpected shape"); return; }
+    if (!isObject(body)) { saveAiWords(prefix, []); record("JSON unexpected shape"); return; }
     // Locket can wrap its own status/errors inside an HTTP 200 result.
     // Inspect only protocol envelopes; never persist any error/message content.
     var envelopes = [body, body.result, body.data, isObject(body.result) ? body.result.data : null];
@@ -377,6 +423,7 @@
         }
       });
     });
+    saveAiWords(prefix, messages);
     if (applicationStatuses.length) {
       record("wrapped status present");
       if (applicationStatuses.some(function (status) { return status >= 200 && status < 300; })) record("wrapped status 2xx");
@@ -389,7 +436,8 @@
       var normalized = typeof errorCode === "string" ? errorCode.toLowerCase().replace(/[_-]/g, " ") : "";
       var recognized = ["unauthenticated", "permission denied", "failed precondition", "resource exhausted", "invalid argument", "not found", "internal", "unavailable"];
       record("error " + (recognized.indexOf(normalized) >= 0 ? normalized : "unknown"));
-      var message = messages.join("\n");
+      var message = messages.join("\n").replace(/(?:https?:\/\/|gs:\/\/|www\.)\S+|\S+@\S+/gi, " ")
+        .replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ");
       if (/\bgold\b|subscription|premium|subscribe|đăng ký|trả phí/i.test(message)) record("error mentions subscription");
       if (/preset|\bfilter\b|hiệu ứng/i.test(message)) record("error mentions preset");
     } else if (Object.prototype.hasOwnProperty.call(body, "result") || Object.prototype.hasOwnProperty.call(body, "data")) {
