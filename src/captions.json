@@ -1,0 +1,114 @@
+[
+  [
+    "low_battery",
+    "Đã có mặt, chưa có pin",
+    "🔋",
+    "#243B55",
+    "#141E30"
+  ],
+  [
+    "beta_self",
+    "Bản thân hôm nay vẫn đang chạy thử",
+    "🛠️",
+    "#5B247A",
+    "#1B1464"
+  ],
+  [
+    "life_plan",
+    "Ảnh nét, kế hoạch cuộc đời thì chưa",
+    "📸",
+    "#134E5E",
+    "#286B57"
+  ],
+  [
+    "loading",
+    "Não đang tải, mặt đã lên hình",
+    "🧠",
+    "#403B4A",
+    "#5B4968"
+  ],
+  [
+    "deadline",
+    "Deadline đang đợi, tôi đang tạo dáng",
+    "⏳",
+    "#7B1E3C",
+    "#B33752"
+  ],
+  [
+    "achievement",
+    "Thành tựu hôm nay: có ảnh mới",
+    "🏆",
+    "#674100",
+    "#946300"
+  ],
+  [
+    "check_in",
+    "Đăng cho có mặt trong ngày của bạn",
+    "💌",
+    "#873B72",
+    "#55305D"
+  ],
+  [
+    "pause_drama",
+    "Tạm gác drama, đăng tấm đã",
+    "🍿",
+    "#7A2F16",
+    "#A74423"
+  ],
+  [
+    "tiny_joy",
+    "Niềm vui bé xíu, chiếm trọn khung hình",
+    "🌱",
+    "#1B5E45",
+    "#287A59"
+  ],
+  [
+    "snack",
+    "Đang tiết kiệm, trừ khoản ăn vặt",
+    "🍟",
+    "#8C3A10",
+    "#B45B16"
+  ],
+  [
+    "sleepy",
+    "Mắt mở cho đủ thủ tục",
+    "😴",
+    "#37316B",
+    "#514684"
+  ],
+  [
+    "weekend",
+    "Tâm hồn cuối tuần, lịch vẫn thứ hai",
+    "🛋️",
+    "#1C4E80",
+    "#356D9B"
+  ],
+  [
+    "many_thoughts",
+    "Trông bình thường, nghĩ đủ thứ",
+    "💭",
+    "#455A64",
+    "#263238"
+  ],
+  [
+    "little_miss",
+    "Một chút nhảm, một chút nhớ",
+    "🫶",
+    "#8E3153",
+    "#B04C70"
+  ],
+  [
+    "no_plot",
+    "Không có nội dung, chỉ có tôi",
+    "🪄",
+    "#5E2587",
+    "#8738A6"
+  ],
+  [
+    "side_quest",
+    "Nhiệm vụ phụ: làm bạn bật cười",
+    "🎮",
+    "#174C56",
+    "#24747D"
+  ]
+]

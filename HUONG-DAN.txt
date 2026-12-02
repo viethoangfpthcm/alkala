@@ -1,60 +1,87 @@
-LOCKET LOCAL DIAGNOSTIC v10.4 — đọc từ lỗi của mã 431
+LOCKET LOCAL v11 — tự sửa chú thích, video 30 giây và ảnh thư viện
 
-ĐÃ QUAN SÁT TRÊN IPHONE
-getFilters: HTTP 200, result.status = 200.
-generateFilteredImage: HTTP 200, result.status = 431, errors là mảng chuỗi.
-Giao diện vẫn khóa Gold. Đây là lỗi ở lớp giao thức ứng dụng; không suy
-ra ý nghĩa HTTP 431 vì HTTP thực tế của yêu cầu này là 200.
-Chưa có bảng mã Locket đáng tin cậy xác nhận riêng số 431 có nghĩa gì.
+BẢN NÀY GIỮ GÌ?
+- Quay video 30 giây ở cả nhánh mặc định và Gold; tải ảnh từ thư viện.
+- Giữ 16 chú thích tiếng Việt, thêm trình sửa câu chữ, emoji và màu nền.
+- Thêm công tắc “Chỉ mình tôi” cho bài gửi mới, mặc định TẮT.
+- Bỏ các nhánh AI và sửa hồ sơ tài khoản/widget của bản trước.
+Không cần backend, API key hoặc dịch vụ tạo ảnh.
 
-THAY ĐỔI v10.4
-- Nhận diện mã có dấu gạch dưới/camel case, ví dụ NOT_GOLD hoặc userNotGold,
-  để không bỏ sót từ Gold chỉ vì cách viết mã.
-- Thêm phần AI generation error words / AI catalog error words.
-  Chỉ giữ các từ thuộc danh sách cố định trong mã; các từ khác thành [hidden].
-  Loại URL và email trước khi tách từ. Không lưu token, ID, URL, ảnh hoặc
-  nguyên văn thông báo lỗi. Giữ tối đa 3 dòng, 40 từ mỗi dòng.
-- Mục này là từ khóa đã che, không phải bản sao đầy đủ của thông báo.
-- Snapshot từ khóa chỉ giữ phản hồi mới nhất và được xóa nội dung khi
-  phản hồi mới không có lỗi. Bộ đếm và mã status cũ vẫn giữ lịch sử.
-- Giữ nguyên cả hai phản hồi AI, không thay 431 thành 200 hoặc giả lập ảnh.
+CẬP NHẬT TRÊN IPHONE
+1. Shadowrocket > Config > Modules: cập nhật module đang dùng bằng URL:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=11
+   Chỉ bật một module Locket; tắt các bản Locket cũ để tránh ghi đè lẫn nhau.
+2. Lưu/Compile Config theo giao diện hiện có. Kiểm tra Script URL là:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=11
+3. Giữ HTTPS Decryption bật và CA Shadowrocket đã được iPhone tin cậy.
+   Danh sách hostname của module bổ sung api.locketcamera.com và
+   us-central1-locket-4252a.cloudfunctions.net để xử lý người nhận bài mới.
+   Nếu cấu hình đang dùng không tự nhập hostname từ module, bổ sung hai tên
+   này vào danh sách HTTPS Decryption hiện có rồi lưu lại.
+4. Khởi động lại kết nối Shadowrocket. DNS iPhone giữ Tự động.
 
-CẬP NHẬT VÀ ĐỌC KẾT QUẢ
-1. Shadowrocket > Config > Modules:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=10.4
-2. Use Config / Compile Config. Script URL kết thúc locket-local.js?v=10.4.
-3. Khởi động lại kết nối, mở Locket và thử hiệu ứng một lần.
-4. Safari trên iPhone:
+TỰ CUSTOM CHÚ THÍCH, KHÔNG CẦN SỬA JAVASCRIPT
+1. Khi Shadowrocket đang bật, mở Safari và nhập đúng địa chỉ HTTP:
+http://locket-local.test/custom
+2. Trong “Chú thích riêng”, sửa câu chữ, emoji và hai màu nền; xem mẫu ngay
+   dưới mỗi câu. Có thể thêm/xóa, tối đa 32 câu, mỗi câu tối đa 100 ký tự.
+3. Bấm “Lưu tùy chỉnh”. Nội dung chỉ lưu trong Shadowrocket trên iPhone này.
+4. Vuốt tắt hẳn Locket rồi mở lại. Các câu mới nằm trong nhóm
+   “✨ Chú thích riêng” sau khi ứng dụng tải được cấu hình Firebase đầy đủ.
+   Lưu trang web chưa có nghĩa giao diện Locket đã cập nhật ngay.
+5. Nếu vẫn thấy câu cũ, mở:
 http://locket-local.test/status
-5. Tìm AI generation error words. Gửi dòng từ khóa và thời gian Latest response.
-Ví dụ minh họa NOT_GOLD sẽ hiện not gold; chưa biết phản hồi thật của bạn
-có nội dung này hay không. Không gán trước ý nghĩa cho mã 431.
+   Tìm “captions patched” có thời điểm sau lần lưu. Nếu chỉ thấy NO_CHANGE
+   hoặc chưa có media patched, Locket chưa nhận bản cấu hình đầy đủ mới;
+   hãy mở lại ứng dụng sau đó. Không cần gỡ Locket hoặc xóa dữ liệu.
+6. Xóa hết câu rồi lưu sẽ bỏ nhóm riêng và vẫn giữ các chú thích có sẵn.
+Các tùy chỉnh không sửa mã trên GitHub và không đồng bộ sang thiết bị khác.
 
-GIỚI HẠN
-Các bản trước đã sửa cấu hình filter/hồ sơ nhưng giao diện vẫn khóa.
-V10.3 đã chứng minh tác vụ tạo ảnh nhận lỗi 431 trong result.
-V10.4 chỉ bổ sung cách đọc lỗi, chưa phải bản mở được AI.
-Nếu máy chủ yêu cầu quyền Gold thực, sửa phản hồi cục bộ không tự cấp
-quyền tạo ảnh. Cần biết thông báo lỗi trước khi kết luận nguyên nhân.
-Không chuyển ảnh/yêu cầu sang một backend AI khác trong bản này.
+BẬT/TẮT “CHỈ MÌNH TÔI”
+1. Mở trang /custom ở trên, bật “Chỉ mình tôi”, bấm “Lưu tùy chỉnh”.
+2. Với bài gửi mới qua postMomentV2, module đặt sent_to_self_only=true,
+   sent_to_all=false và recipients=[]. Công tắc này ưu tiên hơn người nhận
+   bạn chọn trong Locket. Ảnh và video cũ không bị thay đổi.
+3. Module giữ thông tin chuỗi có sẵn. Nếu yêu cầu chưa có ngày cập nhật hoặc
+   khôi phục chuỗi, module thêm ngày hiện tại theo giờ Việt Nam vào trường
+   update_streak_for_yyyymmdd để yêu cầu máy chủ cập nhật chuỗi thật.
+   Không sửa số chuỗi trong phản hồi hoặc khôi phục một ngày đã bỏ lỡ.
+   Máy chủ quyết định bài gửi có được tính chuỗi không.
+4. LẦN ĐẦU: thử một ảnh không nhạy cảm, kiểm tra người xem của bài thật trên
+   Locket và kiểm tra số chuỗi. Chưa xác nhận tính riêng tư/chuỗi trên iPhone
+   cho bản này; các trường người nhận được đối chiếu từ mã client công khai,
+   không phải cam kết của máy chủ Locket.
+5. Cần Shadowrocket, đúng cấu hình và module đang hoạt động trong lúc gửi.
+   Khi tắt kết nối/module, Locket gửi theo cơ chế người nhận thông thường.
+6. Nếu bật riêng tư nhưng gặp định dạng hoặc đường dẫn postMoment chưa hỗ
+   trợ, module trả lỗi 409 để chặn gửi. Nếu gặp lỗi, đừng tắt công tắc rồi
+   gửi lại trừ khi bạn muốn dùng người nhận thông thường của Locket.
+7. Muốn gửi cho bạn bè như trước: tắt công tắc trên /custom, lưu, rồi gửi bài.
 
-KIỂM TRA
-71 kiểm tra mô phỏng đã đạt, gồm mã lỗi viết với underscore/camel case,
-ẩn tên/email/URL/token, giữ từ phủ định not, xóa từ khóa cũ khi phản hồi mới
-không lỗi, từ chối dữ liệu store không hợp lệ và giữ phản hồi AI nguyên bản.
-Chưa kiểm chứng v10.4 trên iPhone.
+ĐỌC TRẠNG THÁI
+http://locket-local.test/status
+- private request prepared: đã sửa người nhận trong yêu cầu gửi.
+- private request accepted: máy chủ trả kết quả thành công cho yêu cầu.
+- private server confirmed: phản hồi còn nêu rõ ba trường người nhận riêng.
+- private confirmation missing: phản hồi không đủ ba trường để xác nhận.
+- private request blocked / private server rejected: bài bị chặn hoặc từ chối.
+OBSERVED xác nhận nhánh script đã chạy; không tự chứng minh ảnh chỉ có một
+người xem hoặc chuỗi đã tăng. Xem bài và chuỗi thực tế trên Locket.
+Trang chỉ lưu tùy chỉnh chú thích/công tắc và bộ đếm/thời điểm của nhãn cố
+định. Không lưu token, ảnh, URL ảnh, danh sách bạn bè hoặc nội dung bài gửi.
+
+KIỂM TRA VÀ MÃ NGUỒN
+20 kiểm tra mô phỏng đã đạt: thời lượng, ảnh thư viện, chỉnh/lưu chú thích,
+chống chèn mã từ câu chữ, giới hạn dữ liệu, giữ chú thích gốc, gửi riêng/chặn
+định dạng chưa hỗ trợ và phân biệt chấp nhận với xác nhận người nhận.
+Chưa chạy bản v11 trên iPhone và chưa gửi bài thử từ tài khoản của bạn.
+Mã nguồn tách ở src/, tạo lại JS bằng python build.py; kiểm tra node verify.cjs.
 
 LINK KHÁC
-JS:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=10.4
+Module tên mới (nội dung tương đương):
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.sgmodule?v=11
 Config độc lập:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=10.4
-
-NGUỒN CÁC NHÁNH CŨ
-LAMDev x duyvinh09:
-https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam.sgmodule
-https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locket_profile.js
-https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locketlam.js
-@duyvinh09:
-https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
-Hai endpoint AI và mã ứng dụng 431 được đối chiếu từ ảnh bạn cung cấp.
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=11
+NGUON.txt ghi các nguồn đối chiếu trường dữ liệu.
+Trong gói ZIP, các file .conf/.sgmodule ở remote/ dùng URL GitHub. File cạnh
+JS ngoài remote/ dùng script-path cục bộ và dành cho nhập file thủ công.

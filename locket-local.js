@@ -1,287 +1,163 @@
-/* Shadowrocket request/response hook, v10.4. Runs locally; no network calls.
- * Diagnostic logs contain fixed labels only, never request/response data.
- * Experimental client-side response override, not an App Store subscription.
- * Keep the private CA key on your device. See HUONG-DAN.txt.
+/* Locket Local v11: 30-second video, camera roll, captions and opt-in self-only posts.
+ * No AI backend, image generation hooks, account profile rewriting or network calls.
  */
 (function () {
   "use strict";
   var VIDEO_SECONDS = 30;
-  // Native preset IDs cross-checked against the reference in NGUON.txt.
-  // The app supplies their assets and performs generation through its service.
-  var AI_FILTER_GROUPS = [
-    { id: "alkala_ai_cute", title: { en: "AI · Dễ thương", vi: "AI · Dễ thương" },
-      filter_ids: ["cutesy", "sticker_face", "flower_crown", "love_bug"] },
-    { id: "alkala_ai_appearance", title: { en: "AI · Đổi diện mạo", vi: "AI · Đổi diện mạo" },
-      filter_ids: ["bowling_ball", "blonde_bleached", "beard", "bob_cut", "buns", "mohawk", "braces", "bye_brows"] }
-  ];
-  // Edit this list to personalize captions. IDs must stay unique and stable.
-  var PERSONAL_CAPTIONS = [
-    ["low_battery", "Đã có mặt, chưa có pin", "🔋", "#243B55", "#141E30"],
-    ["beta_self", "Bản thân hôm nay vẫn đang chạy thử", "🛠️", "#5B247A", "#1B1464"],
-    ["life_plan", "Ảnh nét, kế hoạch cuộc đời thì chưa", "📸", "#134E5E", "#286B57"],
-    ["loading", "Não đang tải, mặt đã lên hình", "🧠", "#403B4A", "#5B4968"],
-    ["deadline", "Deadline đang đợi, tôi đang tạo dáng", "⏳", "#7B1E3C", "#B33752"],
-    ["achievement", "Thành tựu hôm nay: có ảnh mới", "🏆", "#674100", "#946300"],
-    ["check_in", "Đăng cho có mặt trong ngày của bạn", "💌", "#873B72", "#55305D"],
-    ["pause_drama", "Tạm gác drama, đăng tấm đã", "🍿", "#7A2F16", "#A74423"],
-    ["tiny_joy", "Niềm vui bé xíu, chiếm trọn khung hình", "🌱", "#1B5E45", "#287A59"],
-    ["snack", "Đang tiết kiệm, trừ khoản ăn vặt", "🍟", "#8C3A10", "#B45B16"],
-    ["sleepy", "Mắt mở cho đủ thủ tục", "😴", "#37316B", "#514684"],
-    ["weekend", "Tâm hồn cuối tuần, lịch vẫn thứ hai", "🛋️", "#1C4E80", "#356D9B"],
-    ["many_thoughts", "Trông bình thường, nghĩ đủ thứ", "💭", "#455A64", "#263238"],
-    ["little_miss", "Một chút nhảm, một chút nhớ", "🫶", "#8E3153", "#B04C70"],
-    ["no_plot", "Không có nội dung, chỉ có tôi", "🪄", "#5E2587", "#8738A6"],
-    ["side_quest", "Nhiệm vụ phụ: làm bạn bật cười", "🎮", "#174C56", "#24747D"]
-  ];
-  var DIAGNOSTIC_PREFIX = "locket-local.v10.event.";
-  var DIAGNOSTIC_EVENTS = [
-    "hook request", "hook response", "revenuecat request ready",
-    "revenuecat patched", "media patched", "revenuecat skipped identity",
-    "revenuecat skipped identity or subscriber", "revenuecat skipped schema",
-    "revenuecat skipped status or body", "media skipped schema",
-    "media skipped status or body", "skipped route", "error invalid body or schema",
-    "media request cache cleared", "media state NO_CHANGE", "media state EMPTY_CONFIG",
-    "media state NO_TEMPLATE", "media missing state", "media unsupported state",
-    "media invalid root", "media missing entries", "media invalid entries",
-    "media invalid recording", "media response without full update",
-    "captions patched", "captions skipped schema", "widget gates patched",
-    "filters patched", "filters skipped schema", "filter theme gate patched",
-    "account hook response", "account profile gold patched",
-    "account profile skipped identity", "account profile skipped schema",
-    "account profile skipped status or body"
-  ];
-  // Append only: retain v10's event indexes and counters for this diagnostic update.
-  var AI_PROBE_PREFIXES = ["AI catalog", "AI generation"];
-  var AI_PROBE_SIGNALS = [
-    "response observed", "HTTP 200", "HTTP 400", "HTTP 401", "HTTP 403",
-    "HTTP 404", "HTTP 409", "HTTP 429", "HTTP 500", "HTTP 502", "HTTP 503",
-    "HTTP other", "HTTP unavailable", "body missing", "body not JSON",
-    "JSON unexpected shape", "result present", "error present",
-    "error unauthenticated", "error permission denied", "error failed precondition",
-    "error resource exhausted", "error invalid argument", "error not found",
-    "error internal", "error unavailable", "error unknown",
-    "error mentions subscription", "error mentions preset"
-  ];
-  AI_PROBE_PREFIXES.forEach(function (prefix) {
-    AI_PROBE_SIGNALS.forEach(function (signal) { DIAGNOSTIC_EVENTS.push(prefix + " " + signal); });
-  });
-  var AI_WRAPPER_SIGNALS = ["wrapped status present", "wrapped status 2xx", "wrapped status non-2xx", "wrapped error list present"];
-  AI_PROBE_PREFIXES.forEach(function (prefix) {
-    AI_WRAPPER_SIGNALS.forEach(function (signal) { DIAGNOSTIC_EVENTS.push(prefix + " " + signal); });
-  });
-  var AI_SHAPE_FIELDS = [
-    "result", "data", "results", "success", "status", "state", "code", "message", "error", "details",
-    "errors", "errorMessages", "error_messages", "messages", "validation_errors", "validationErrors", "non_field_errors",
-    "reason", "detail", "status_code", "statusCode",
-    "is_gold", "isGold", "gold", "Gold", "has_gold", "hasGold", "is_subscribed", "isSubscribed",
-    "premium", "isPremium", "is_premium", "requiresGold", "requires_gold", "gold_required",
-    "requires_subscription", "requiresSubscription", "is_locked", "isLocked", "locked",
-    "can_view", "canView", "can_generate", "canGenerate", "is_preview", "isPreview", "preview",
-    "is_paid", "isPaid", "is_blurred", "isBlurred", "blurred", "watermark", "subscription",
-    "subscription_status", "subscriptionStatus", "entitlements", "account", "user", "profile",
-    "image", "images", "url", "image_url", "imageUrl", "filtered_image_url", "filteredImageUrl",
-    "filteredImage", "output", "output_url", "outputUrl", "output_image_url", "outputImageUrl",
-    "image_path", "imagePath", "filtered_image_path", "filteredImagePath", "download_url", "downloadUrl",
-    "original_url", "originalUrl", "generated_image_url", "generatedImageUrl", "blurred_image_url", "blurredImageUrl",
-    "id", "uid", "task_id", "taskId", "job_id", "jobId", "filter", "filter_id", "filterId",
-    "preset", "preset_id", "presetId", "filters", "items", "expiration", "expires_at", "expiresAt"
-  ];
-  var AI_SAFE_STATES = ["success", "completed", "complete", "pending", "processing", "failed", "locked",
-    "requires_subscription", "gold_required", "free", "gold", "active", "inactive", "expired", "ready"];
-  var AI_SHAPE_TYPES = ["object", "array", "string hidden", "URL hidden", "number hidden", "true", "false", "null", "unavailable"];
-  AI_SAFE_STATES.forEach(function (state) { AI_SHAPE_TYPES.push("state " + state); });
-  var AI_ERROR_WORDS = ("gold premium subscription subscribed subscriber not no is user required requires require missing invalid expired " +
-    "unauthorized unauthenticated forbidden denied permission unavailable limit quota reached exceeded filter preset image generation generate " +
-    "failed failure error token auth authentication authorization request unknown internal unsupported argument access account paid free trial " +
-    "feature disabled enabled busy try again later too many requests rate exhausted blocked has have does do cannot needs need to be a an the " +
-    "this for with and or only please you are must your of on in payment credits balance enough insufficient minimum maximum app check " +
-    "appcheck attestation validation verification device integrity client version outdated unverified state precondition resource found bad " +
-    "valid authenticate service subscriptionrequired goldrequired notgold notsubscribed locket").split(" ");
+  var DEFAULT_CAPTIONS = [["low_battery", "Đã có mặt, chưa có pin", "🔋", "#243B55", "#141E30"], ["beta_self", "Bản thân hôm nay vẫn đang chạy thử", "🛠️", "#5B247A", "#1B1464"], ["life_plan", "Ảnh nét, kế hoạch cuộc đời thì chưa", "📸", "#134E5E", "#286B57"], ["loading", "Não đang tải, mặt đã lên hình", "🧠", "#403B4A", "#5B4968"], ["deadline", "Deadline đang đợi, tôi đang tạo dáng", "⏳", "#7B1E3C", "#B33752"], ["achievement", "Thành tựu hôm nay: có ảnh mới", "🏆", "#674100", "#946300"], ["check_in", "Đăng cho có mặt trong ngày của bạn", "💌", "#873B72", "#55305D"], ["pause_drama", "Tạm gác drama, đăng tấm đã", "🍿", "#7A2F16", "#A74423"], ["tiny_joy", "Niềm vui bé xíu, chiếm trọn khung hình", "🌱", "#1B5E45", "#287A59"], ["snack", "Đang tiết kiệm, trừ khoản ăn vặt", "🍟", "#8C3A10", "#B45B16"], ["sleepy", "Mắt mở cho đủ thủ tục", "😴", "#37316B", "#514684"], ["weekend", "Tâm hồn cuối tuần, lịch vẫn thứ hai", "🛋️", "#1C4E80", "#356D9B"], ["many_thoughts", "Trông bình thường, nghĩ đủ thứ", "💭", "#455A64", "#263238"], ["little_miss", "Một chút nhảm, một chút nhớ", "🫶", "#8E3153", "#B04C70"], ["no_plot", "Không có nội dung, chỉ có tôi", "🪄", "#5E2587", "#8738A6"], ["side_quest", "Nhiệm vụ phụ: làm bạn bật cười", "🎮", "#174C56", "#24747D"]];
+  var SETTINGS_HTML = "<!doctype html>\n<html lang=\"vi\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<meta name=\"referrer\" content=\"no-referrer\">\n<title>Locket riêng · Tùy chỉnh</title>\n<style>\nbody{font:16px system-ui;background:#101115;color:#f4f4f6;max-width:700px;margin:0 auto;padding:22px 16px 100px}h1{font-size:26px}p{line-height:1.55;color:#c9cbd5}.box,.row{border:1px solid #353843;border-radius:16px;padding:16px;margin:14px 0;background:#191b22}label{display:block;margin:10px 0}input[type=text],textarea{box-sizing:border-box;width:100%;border:1px solid #494d5b;border-radius:9px;background:#11131a;color:#fff;padding:11px;font:inherit}input[type=color]{width:54px;height:38px;border:0;background:transparent}button{border:0;border-radius:10px;background:#f6ce50;color:#151515;font:600 16px system-ui;padding:12px 16px;cursor:pointer}.muted{background:#303440;color:#f0f0f4}.remove{font-size:14px;padding:8px 12px;background:#40252d;color:#ffdce2}.colors{display:flex;align-items:center;gap:12px}.preview{border-radius:16px;text-align:center;padding:16px;margin-top:12px;color:#fff;overflow-wrap:anywhere}.bar{position:fixed;bottom:0;left:0;right:0;background:#101115ec;border-top:1px solid #353843;padding:13px;text-align:center}small{color:#acb0c0}a{color:#a5c8ff}.notice{background:#2b2819;border:1px solid #66542a;padding:14px;border-radius:12px}#status{white-space:pre-wrap}\n</style>\n<h1>Locket riêng</h1>\n<p>Quay 30 giây · ảnh từ thư viện · chú thích của bạn</p>\n<div class=\"notice\">__NOTICE__</div>\n<form id=\"editor\" method=\"post\" action=\"/custom/save\">\n<input type=\"hidden\" name=\"csrf\" value=\"__CSRF__\">\n<input type=\"hidden\" name=\"payload\" id=\"payload\">\n<section class=\"box\">\n<h2>Người xem bài mới</h2>\n<label><input type=\"checkbox\" id=\"privateMode\"> <b>Bật “Chỉ mình tôi”</b></label>\n<p>Khi bật, module đặt ảnh/video gửi mới về chế độ chỉ mình bạn xem. Khi tắt, Locket dùng người nhận bạn chọn trong ứng dụng.</p>\n<small>Chỉ có tác dụng khi Shadowrocket và đúng module đang hoạt động. Với định dạng gửi chưa hỗ trợ, module sẽ chặn gửi. Locket quyết định việc tính chuỗi; lần đầu hãy thử bằng ảnh bình thường và kiểm tra lại.</small>\n</section>\n<h2>Chú thích riêng</h2>\n<p>Thêm, sửa câu chữ, emoji và hai màu nền. Giữ tối đa 32 câu. Nhóm trong Locket sẽ cập nhật khi ứng dụng tải lại cấu hình.</p>\n<div id=\"rows\"></div>\n<button type=\"button\" id=\"add\">＋ Thêm chú thích</button>\n<p><a href=\"/status\">Xem trạng thái module</a></p>\n<div class=\"bar\"><button type=\"submit\">Lưu tùy chỉnh</button></div>\n</form>\n<script>\nconst initial=__SETTINGS_JSON__;\nconst rows=document.getElementById('rows');\ndocument.getElementById('privateMode').checked=initial.privateMode!==false;\nfunction addCaption(row){\n if(rows.children.length>=32){alert('Tối đa 32 chú thích.');return;}\n const box=document.createElement('section');box.className='row';box.dataset.id=row[0];\n box.innerHTML='<label>Câu chú thích<input class=\"text\" type=\"text\" maxlength=\"100\" required></label><label>Emoji<input class=\"emoji\" type=\"text\" maxlength=\"24\"></label><div class=\"colors\"><label>Màu đầu<input class=\"c1\" type=\"color\"></label><label>Màu cuối<input class=\"c2\" type=\"color\"></label><button class=\"remove\" type=\"button\">Xóa câu này</button></div><div class=\"preview\"></div>';\n box.querySelector('.text').value=row[1];box.querySelector('.emoji').value=row[2];box.querySelector('.c1').value=row[3];box.querySelector('.c2').value=row[4];\n function preview(){const p=box.querySelector('.preview');p.textContent=box.querySelector('.emoji').value+' '+box.querySelector('.text').value;p.style.background='linear-gradient(120deg,'+box.querySelector('.c1').value+','+box.querySelector('.c2').value+')';}\n box.addEventListener('input',preview);box.querySelector('.remove').onclick=()=>box.remove();rows.appendChild(box);preview();\n}\ninitial.captions.forEach(addCaption);\ndocument.getElementById('add').onclick=()=>addCaption(['user_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9),'','✨','#6846af','#302052']);\ndocument.getElementById('editor').onsubmit=()=>{\n const captions=[...rows.children].map(box=>[box.dataset.id,box.querySelector('.text').value.trim(),box.querySelector('.emoji').value,box.querySelector('.c1').value,box.querySelector('.c2').value]);\n document.getElementById('payload').value=JSON.stringify({privateMode:document.getElementById('privateMode').checked,captions});\n};\n</script>\n</html>\n";
+  var PREF_KEY = "locket-local.preferences.v1";
+  var CSRF_KEY = "locket-local.v11.csrf";
+  var DIAGNOSTIC_PREFIX = "locket-local.v11.event.";
+  var EVENTS = ["hook request", "hook response", "revenuecat request ready", "revenuecat patched",
+    "revenuecat skipped identity", "revenuecat skipped identity or subscriber", "revenuecat skipped schema",
+    "revenuecat skipped status or body", "media request cache cleared", "media patched", "media skipped schema",
+    "media skipped status or body", "media state NO_CHANGE", "media state EMPTY_CONFIG", "media state NO_TEMPLATE",
+    "media missing state", "media unsupported state", "media invalid root", "media missing entries", "media invalid entries",
+    "media invalid recording", "media response without full update", "captions patched", "captions skipped schema",
+    "private request prepared", "private request blocked", "private request accepted", "private server confirmed",
+    "private confirmation missing", "private server rejected", "settings saved", "error invalid body or schema", "skipped route"];
+  var done = false;
 
-  function errorWordsKey(prefix) { return "locket-local.v10.errorwords." + (prefix === "AI catalog" ? "catalog" : "generation"); }
-
-  function saveAiWords(prefix, messages) {
+  function finish(value) { if (!done) { done = true; $done(value); } }
+  function readEvent(index) {
     try {
-      if (typeof $persistentStore === "undefined" || typeof $persistentStore.write !== "function") return;
-      var rows = messages.slice(0, 3).map(function (message) {
-        var clean = message.replace(/(?:https?:\/\/|gs:\/\/|www\.)\S+|\S+@\S+/gi, " REDACTED ")
-          .replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
-        var tokens = clean.match(/[a-z]+/g) || [];
-        var output = [];
-        tokens.slice(0, 80).forEach(function (word) {
-          var safe = AI_ERROR_WORDS.indexOf(word) >= 0 ? word : "[hidden]";
-          if (safe !== "[hidden]" || output[output.length - 1] !== safe) output.push(safe);
-        });
-        return output.slice(0, 40);
-      });
-      $persistentStore.write(JSON.stringify({ last: new Date().toISOString(), rows: rows }), errorWordsKey(prefix));
-    } catch (error) {}
-  }
-
-  function readAiWords(prefix) {
-    try {
-      if (typeof $persistentStore === "undefined" || typeof $persistentStore.read !== "function") return null;
-      var value = JSON.parse($persistentStore.read(errorWordsKey(prefix)) || "null");
-      if (!isObject(value) || typeof value.last !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value.last) ||
-          !Array.isArray(value.rows) || value.rows.length > 3 || value.rows.some(function (row) {
-            return !Array.isArray(row) || row.length > 40 || row.some(function (word) {
-              return AI_ERROR_WORDS.indexOf(word) < 0 && word !== "[hidden]";
-            });
-          })) return null;
-      return value;
-    } catch (error) { return null; }
-  }
-
-  function protocolStatusPath(path) {
-    var parent = path.slice(0, -1).join(".");
-    return ["$", "$.result", "$.data", "$.result.data"].indexOf(parent) >= 0 &&
-      ["status", "code", "status_code", "statusCode"].indexOf(path[path.length - 1]) >= 0;
-  }
-
-  function protocolNumber(value) {
-    if (typeof value !== "number" && typeof value !== "string") return null;
-    var text = String(value);
-    if (!/^(?:0|[1-9][0-9]{0,3})$/.test(text)) return null;
-    return Number(text);
-  }
-
-  function shapeKey(prefix) { return "locket-local.v10.shape." + (prefix === "AI catalog" ? "catalog" : "generation"); }
-
-  function saveAiShape(prefix, body) {
-    try {
-      if (typeof $persistentStore === "undefined" || typeof $persistentStore.write !== "function") return;
-      var rows = [], seen = {}, visited = 0;
-      function visit(value, path, depth) {
-        if (++visited > 256 || rows.length >= 80 || depth > 6) return;
-        var type = value === undefined ? "unavailable" : value === null ? "null" : Array.isArray(value) ? "array" :
-          typeof value === "object" ? "object" : typeof value === "boolean" ? String(value) :
-          typeof value === "number" ? "number hidden" : /^https?:\/\//i.test(String(value)) ? "URL hidden" : "string hidden";
-        var field = path[path.length - 1];
-        if (typeof value === "string" && ["status", "state", "subscription_status", "subscriptionStatus"].indexOf(field) >= 0 &&
-            AI_SAFE_STATES.indexOf(value.toLowerCase()) >= 0) type = "state " + value.toLowerCase();
-        if (protocolStatusPath(path) && protocolNumber(value) !== null) type = "protocol status " + protocolNumber(value);
-        var signature = path.join(".") + ":" + type;
-        if (!seen[signature]) { rows.push({ path: path, type: type }); seen[signature] = true; }
-        if (Array.isArray(value)) {
-          value.slice(0, 3).forEach(function (child) { visit(child, path.concat(["[]"]), depth + 1); });
-        } else if (isObject(value)) {
-          Object.keys(value).slice(0, 64).forEach(function (key) {
-            // Unknown keys may themselves be user IDs. Never save their spelling.
-            visit(value[key], path.concat([AI_SHAPE_FIELDS.indexOf(key) >= 0 ? key : "[other]"]), depth + 1);
-          });
-        }
-      }
-      visit(body, ["$"], 0);
-      $persistentStore.write(JSON.stringify({ last: new Date().toISOString(), rows: rows }), shapeKey(prefix));
-    } catch (error) {}
-  }
-
-  function readAiShape(prefix) {
-    try {
-      if (typeof $persistentStore === "undefined" || typeof $persistentStore.read !== "function") return null;
-      var value = JSON.parse($persistentStore.read(shapeKey(prefix)) || "null");
-      if (!isObject(value) || typeof value.last !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value.last) ||
-          !Array.isArray(value.rows) || value.rows.length > 80 || value.rows.some(function (row) {
-            return !isObject(row) || !Array.isArray(row.path) || !row.path.length || row.path.length > 7 ||
-              row.path.some(function (key) { return AI_SHAPE_FIELDS.indexOf(key) < 0 && ["$", "[]", "[other]"].indexOf(key) < 0; }) ||
-              (AI_SHAPE_TYPES.indexOf(row.type) < 0 && !(typeof row.type === "string" &&
-                /^protocol status (?:0|[1-9][0-9]{0,3})$/.test(row.type) && protocolStatusPath(row.path)));
-          })) return null;
-      return value;
-    } catch (error) { return null; }
-  }
-
-  function readDiagnostic(index) {
-    try {
-      if (typeof $persistentStore === "undefined" || typeof $persistentStore.read !== "function") return null;
-      var value = JSON.parse($persistentStore.read(DIAGNOSTIC_PREFIX + index) || "null");
-      if (isObject(value) && typeof value.count === "number" && isFinite(value.count) &&
-          value.count >= 0 && value.count <= 1000000 && Math.floor(value.count) === value.count &&
-          typeof value.last === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value.last)) {
-        return value;
-      }
+      var e = JSON.parse($persistentStore.read(DIAGNOSTIC_PREFIX + index) || "null");
+      if (isObject(e) && typeof e.count === "number" && e.count >= 0 && e.count <= 1000000 && Math.floor(e.count) === e.count &&
+          typeof e.last === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(e.last)) return e;
     } catch (error) {}
     return null;
   }
-
   function diagnostic(label) {
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[LL10.4] " + label);
-    }
-    // One bounded key per fixed event; never store URLs, headers, IDs or bodies.
+    var index = EVENTS.indexOf(label);
+    if (index < 0) return;
+    if (typeof console !== "undefined") console.log("[LL11] " + label);
     try {
-      var index = DIAGNOSTIC_EVENTS.indexOf(label);
-      if (index < 0 || typeof $persistentStore === "undefined" || typeof $persistentStore.write !== "function") return;
-      var previous = readDiagnostic(index);
-      $persistentStore.write(JSON.stringify({
-        count: previous ? Math.min(previous.count + 1, 1000000) : 1,
-        last: new Date().toISOString()
-      }), DIAGNOSTIC_PREFIX + index);
-    } catch (error) {
-      // Diagnostic storage must never change the intercepted request/response.
-    }
+      var old = readEvent(index);
+      $persistentStore.write(JSON.stringify({ count: old ? Math.min(old.count + 1, 1000000) : 1, last: new Date().toISOString() }), DIAGNOSTIC_PREFIX + index);
+    } catch (error) {}
   }
-
-  function diagnosticPage() {
-    var storageAvailable = typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function";
-    var html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">' +
-      '<title>Locket Local Diagnostic v10.4</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
-      'h1{font-size:23px}article{border:1px solid #444;border-radius:10px;padding:12px;margin:10px 0}' +
-      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v10.4</h1>' +
-      '<p>This page confirms the local status hook ran. It does not prove Gold works.</p>' +
-      '<p>Recording target: 30 seconds for both default and gold branches when media is patched.</p>' +
-      '<p>Filter status confirms picker configuration only. Image generation still depends on Locket and its preset catalog.</p>' +
-      '<p>Storage: ' + (storageAvailable ? 'read API available' : 'UNAVAILABLE') + '</p>' +
-      '<p>Open Locket, try the feature, then <a href="http://locket-local.test/status">refresh this page</a>.</p>';
-    function eventCard(label, index) {
-      var value = readDiagnostic(index);
-      return '<article>' + label + '<br><b>' + (value ? 'OBSERVED ' + value.count : 'NOT OBSERVED') + '</b>' +
-        (value ? '<br><small>Last seen (UTC): ' + value.last + '</small>' : '') + '</article>';
-    }
-    html += '<h2>AI endpoint diagnostics</h2><p>Observed HTTP/error categories only. These are not proof of successful generation. v10 counters are retained.</p>';
-    AI_PROBE_PREFIXES.forEach(function (prefix) {
-      html += '<h3>' + prefix + '</h3>';
-      var observed = 0;
-      AI_PROBE_SIGNALS.concat(AI_WRAPPER_SIGNALS).forEach(function (signal) {
-        var label = prefix + " " + signal, index = DIAGNOSTIC_EVENTS.indexOf(label);
-        if (readDiagnostic(index)) { html += eventCard(label, index); observed++; }
+  function validCaptions(rows) {
+    if (!Array.isArray(rows) || rows.length > 32) return false;
+    var ids = Object.create(null);
+    return rows.every(function (row) {
+      if (!Array.isArray(row) || row.length !== 5 || typeof row[0] !== "string" || !/^[a-z0-9_]{1,64}$/.test(row[0]) ||
+          Object.prototype.hasOwnProperty.call(ids, row[0]) || typeof row[1] !== "string" || !row[1].trim() || row[1].length > 100 ||
+          typeof row[2] !== "string" || row[2].length > 24 || typeof row[3] !== "string" || typeof row[4] !== "string" ||
+          !/^#[a-f0-9]{6}$/i.test(row[3]) || !/^#[a-f0-9]{6}$/i.test(row[4])) return false;
+      ids[row[0]] = true;
+      return true;
+    });
+  }
+  function readPreferences() {
+    try {
+      var raw = $persistentStore.read(PREF_KEY);
+      if (!raw) return { privateMode: false, captions: DEFAULT_CAPTIONS };
+      var p = JSON.parse(raw);
+      if (isObject(p) && typeof p.privateMode === "boolean" && validCaptions(p.captions)) return p;
+    } catch (error) {}
+    // Ambiguous/corrupt settings must not silently turn a private post public.
+    return { privateMode: null, captions: DEFAULT_CAPTIONS, invalid: true };
+  }
+  function response(status, body, contentType) {
+    return { response: { status: status, headers: { "Content-Type": contentType || "text/html; charset=utf-8", "Cache-Control": "no-store" }, body: body } };
+  }
+  function settingsPage(notice) {
+    var nonce = Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    if ($persistentStore.write(JSON.stringify({ value: nonce, expires: Date.now() + 600000 }), CSRF_KEY) === false) throw new Error("Storage unavailable");
+    var prefs = readPreferences();
+    var safeJSON = JSON.stringify(prefs).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+    var message = prefs.invalid ? "Cấu hình lưu bị lỗi. Các yêu cầu gửi bài sẽ bị chặn cho đến khi bạn lưu lại tùy chỉnh." : notice;
+    return response(200, SETTINGS_HTML.replace("__SETTINGS_JSON__", function () { return safeJSON; })
+      .replace("__CSRF__", function () { return nonce; }).replace("__NOTICE__", function () { return message; }));
+  }
+  function savePreferences(request) {
+    if (String(request.method || "GET").toUpperCase() !== "POST") return response(405, "Cần gửi biểu mẫu từ trang tùy chỉnh.");
+    var fields = {};
+    try {
+      if (typeof request.body !== "string" || request.body.length > 65536) throw new Error("Invalid form");
+      request.body.split("&").forEach(function (part) {
+        var pos = part.indexOf("=");
+        if (pos < 0) return;
+        var key = decodeURIComponent(part.slice(0, pos).replace(/\+/g, " "));
+        if (key === "csrf" || key === "payload") fields[key] = decodeURIComponent(part.slice(pos + 1).replace(/\+/g, " "));
       });
-      if (!observed) html += '<p>No response observed by this probe yet.</p>';
-      var shape = readAiShape(prefix);
-      html += '<h4>' + prefix + ' result shape</h4>';
-      if (shape) {
-        html += '<small>Latest response (UTC): ' + shape.last + '</small><pre style="white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #444;padding:12px">' +
-          shape.rows.map(function (row) { return row.path.join(".") + ": " + row.type; }).join("\n") + '</pre>';
-      } else html += '<p>No redacted shape saved yet.</p>';
-      var words = readAiWords(prefix);
-      html += '<h4>' + prefix + ' error words</h4><p>Only words from a fixed vocabulary are shown. [hidden] replaces other text; this is not the full message.</p>';
-      if (words && words.rows.length) html += '<small>Latest response (UTC): ' + words.last + '</small><pre style="white-space:pre-wrap">' +
-        words.rows.map(function (row) { return row.join(" "); }).join("\n") + '</pre>';
-      else html += '<p>No error words saved for the latest observed response.</p>';
+      var origin = getHeader(request.headers, "Origin");
+      var csrf = JSON.parse($persistentStore.read(CSRF_KEY) || "null");
+      if (!isObject(csrf) || fields.csrf !== csrf.value || typeof csrf.expires !== "number" || Date.now() > csrf.expires ||
+          (origin && origin !== "http://locket-local.test")) return response(403, "Biểu mẫu đã hết hạn. Mở lại http://locket-local.test/custom rồi lưu lại.");
+      var prefs = JSON.parse(fields.payload);
+      if (!isObject(prefs) || typeof prefs.privateMode !== "boolean" || !validCaptions(prefs.captions)) return response(400, "Chú thích chưa hợp lệ. Giữ tối đa 32 câu, mỗi câu tối đa 100 ký tự, màu dạng #RRGGBB.");
+      if ($persistentStore.write(JSON.stringify({ privateMode: prefs.privateMode, captions: prefs.captions }), PREF_KEY) === false) throw new Error("Write failed");
+      $persistentStore.write("", CSRF_KEY);
+      diagnostic("settings saved");
+      return settingsPage("Đã lưu. Chế độ người xem có hiệu lực với lần gửi tiếp theo. Chú thích trong Locket đổi khi ứng dụng tải cấu hình mới.");
+    } catch (error) { return response(400, "Chưa lưu được. Mở lại trang tùy chỉnh và kiểm tra nội dung."); }
+  }
+  function statusPage() {
+    var p = readPreferences();
+    var html = '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Locket Local v11</title>' +
+      '<style>body{font:16px system-ui;background:#111;color:#eee;margin:22px}article{border:1px solid #444;padding:12px;border-radius:12px;margin:10px 0}a{color:#9cc8ff}small{color:#aaa}</style>' +
+      '<h1>Locket Local v11</h1><p>Quay 30 giây · ảnh thư viện · chú thích</p><p><a href="/custom">Chỉnh chú thích và chế độ chỉ mình tôi</a></p>' +
+      '<p>Chỉ mình tôi: <b>' + (p.privateMode === true ? 'BẬT' : p.privateMode === false ? 'TẮT — dùng người nhận trong Locket' : 'CẤU HÌNH LỖI — chặn gửi') + '</b></p>' +
+      '<p>Số chú thích riêng: ' + p.captions.length + '</p><p>OBSERVED chỉ xác nhận nhánh script đã chạy. Chế độ riêng tư và việc giữ chuỗi cần kiểm tra trên Locket; chuỗi do máy chủ quyết định.</p>';
+    EVENTS.forEach(function (label, index) {
+      var e = readEvent(index);
+      if (e) html += '<article>' + label + '<br><b>OBSERVED ' + e.count + '</b><br><small>' + e.last + '</small></article>';
     });
-    html += '<details><summary>Configuration and account counters</summary>';
-    ["revenuecat patched", "account hook response", "account profile gold patched", "account profile skipped identity", "account profile skipped schema", "media request cache cleared", "media patched", "captions patched", "widget gates patched", "filters patched", "filter theme gate patched", "filters skipped schema"].forEach(function (label) {
-      html += eventCard(label, DIAGNOSTIC_EVENTS.indexOf(label));
-    });
-    html += '</details><h2>Media response details</h2>';
-    var detailCount = 0;
-    DIAGNOSTIC_EVENTS.forEach(function (label, index) {
-      if (/^media (state |missing |invalid |unsupported )/.test(label) && readDiagnostic(index)) {
-        html += eventCard(label, index);
-        detailCount++;
+    return response(200, html + '<p>Chỉ lưu tùy chỉnh của bạn và nhãn/bộ đếm/thời điểm. Không lưu ảnh, URL ảnh, token hay nội dung bài gửi.</p></html>');
+  }
+  function blockPrivate() {
+    diagnostic("private request blocked");
+    return response(409, JSON.stringify({ error: { status: "FAILED_PRECONDITION", message: "Private mode blocked an unsupported post. Open http://locket-local.test/custom" },
+      result: { status: 409, errors: ["PRIVATE_MODE_BLOCKED"] } }), "application/json; charset=utf-8");
+  }
+  function todayVietnam() {
+    var d = new Date(Date.now() + 7 * 3600000);
+    return String(d.getUTCFullYear()) + ("0" + (d.getUTCMonth() + 1)).slice(-2) + ("0" + d.getUTCDate()).slice(-2);
+  }
+  function privatePost(request, prefs) {
+    if (prefs.privateMode === false) return {};
+    try {
+      if (prefs.privateMode !== true || !/^https:\/\/(?:api\.locketcamera\.com|us-central1-locket-4252a\.cloudfunctions\.net)\/postMomentV2\/?$/.test(request.url || "") ||
+          String(request.method || "").toUpperCase() !== "POST" || typeof request.body !== "string" || request.body.length > 1048576) return blockPrivate();
+      var encoding = getHeader(request.headers, "Content-Encoding");
+      if (encoding && encoding.toLowerCase() !== "identity") return blockPrivate();
+      var contentType = getHeader(request.headers, "Content-Type");
+      if (contentType && !/^application\/json(?:\s*;|$)/i.test(contentType)) return blockPrivate();
+      var body = JSON.parse(request.body), data = isObject(body) && body.data;
+      if (!isObject(data) || typeof data.thumbnail_url !== "string" || !/^https:\/\//.test(data.thumbnail_url) ||
+          (data.recipients !== undefined && !Array.isArray(data.recipients)) ||
+          (data.sent_to_all !== undefined && typeof data.sent_to_all !== "boolean") ||
+          (data.sent_to_self_only !== undefined && typeof data.sent_to_self_only !== "boolean")) return blockPrivate();
+      var known = ["sent_to_all", "sent_to_self_only", "recipients"];
+      var audience = /recipient|audience|sent.?to|group|visibility|private|privacy|receiver|friend|share|public|destination|target|channel/i;
+      var unknownAudience = Object.keys(body).some(function (key) { return audience.test(key); }) ||
+        Object.keys(data).some(function (key) { return audience.test(key) && known.indexOf(key) < 0; });
+      if (unknownAudience) return blockPrivate();
+      data.sent_to_self_only = true;
+      data.sent_to_all = false;
+      data.recipients = [];
+      // Request today's real server-side update; never edit streak responses/counters.
+      if (data.update_streak_for_yyyymmdd === undefined && data.restore_streak_for_yyyymmdd === undefined) {
+        data.update_streak_for_yyyymmdd = { value: todayVietnam(), "@type": "type.googleapis.com/google.protobuf.Int64Value" };
       }
-    });
-    if (!detailCount) html += '<p>No detailed media rejection recorded.</p>';
-    html += '<details><summary>All diagnostic events</summary>';
-    DIAGNOSTIC_EVENTS.forEach(function (label, index) {
-      html += eventCard(label, index);
-    });
-    html += '</details><p>Only fixed event labels, counts, timestamps, redacted response shapes and fixed-vocabulary error words are kept on this device. IDs, URLs and original messages are hidden. Unknown field names are hidden too.</p></html>';
-    return { response: {
-      status: 200,
-      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
-      body: html
-    } };
+      var headers = {};
+      Object.keys(request.headers || {}).forEach(function (key) { if (key.toLowerCase() !== "content-length") headers[key] = request.headers[key]; });
+      diagnostic("private request prepared");
+      return { body: JSON.stringify(body), headers: headers };
+    } catch (error) { return blockPrivate(); }
+  }
+  function observePrivate(responseValue) {
+    try {
+      var b = JSON.parse(responseValue.body);
+      if (!successful(responseValue) || !isObject(b) || !isObject(b.result) || b.result.status !== 200 || b.error || b.result.error ||
+          (Array.isArray(b.result.errors) ? b.result.errors.length : b.result.errors)) { diagnostic("private server rejected"); return; }
+      diagnostic("private request accepted");
+      var d = b.result.data;
+      if (isObject(d) && d.sent_to_self_only === true && d.sent_to_all === false && Array.isArray(d.recipients) && !d.recipients.length) diagnostic("private server confirmed");
+      else diagnostic("private confirmation missing");
+    } catch (error) { diagnostic("private server rejected"); }
   }
 
   function isObject(value) {
@@ -309,61 +185,6 @@
     return hasLocketAgent(headers);
   }
 
-  function accountSubject(headers) {
-    // Decode only to scope a local response edit. This does not verify a JWT or
-    // authorize any server operation. Never persist or log the token/subject.
-    try {
-      var bearer = getHeader(headers, "Authorization").match(/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i);
-      if (!bearer) return "";
-      var encoded = bearer[1].split(".")[1];
-      if (encoded.length > 16384 || encoded.length % 4 === 1) return "";
-      var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-      var bits = 0, value = 0, escaped = "";
-      for (var i = 0; i < encoded.length; i++) {
-        value = (value << 6) | alphabet.indexOf(encoded.charAt(i));
-        bits += 6;
-        if (bits >= 8) {
-          bits -= 8;
-          escaped += "%" + ("0" + ((value >> bits) & 255).toString(16)).slice(-2);
-        }
-      }
-      var claims = JSON.parse(decodeURIComponent(escaped));
-      if (!isObject(claims) || claims.aud !== "locket-4252a" ||
-          claims.iss !== "https://securetoken.google.com/locket-4252a" ||
-          typeof claims.sub !== "string" || !claims.sub.length || claims.sub.length > 128) return "";
-      return claims.sub;
-    } catch (error) { return ""; }
-  }
-
-  function accountProfile(body, subject) {
-    if (!isObject(body) || body.error) return false;
-    var targets = [], pending = [{ value: body, depth: 0 }], count = 0;
-    while (pending.length) {
-      var item = pending.pop(), object = item.value;
-      if (++count > 4096 || item.depth > 24) return false;
-      if (!object || typeof object !== "object") continue;
-      // An explicit conflicting UID wins; do not edit friends or other users.
-      var hasUid = Object.prototype.hasOwnProperty.call(object, "uid");
-      var hasUserUid = Object.prototype.hasOwnProperty.call(object, "user_uid");
-      var own = (hasUid || hasUserUid) && (!hasUid || object.uid === subject) &&
-        (!hasUserUid || object.user_uid === subject);
-      if (!Array.isArray(object) && own && ["is_gold", "badge", "badge_tier", "username", "first_name", "phone_number"].some(function (key) {
-        return Object.prototype.hasOwnProperty.call(object, key);
-      })) targets.push(object);
-      Object.keys(object).forEach(function (key) {
-        if (object[key] && typeof object[key] === "object") pending.push({ value: object[key], depth: item.depth + 1 });
-      });
-    }
-    // Finish validation before changing any object, including deeply nested data.
-    targets.forEach(function (profile) {
-      profile.is_gold = true;
-      profile.badge = "locket_gold";
-      profile.badge_tier = "gold";
-      profile.show_badge = true;
-    });
-    return targets.length > 0;
-  }
-
   function hasLocketProduct(subscriber) {
     var subscriptions = subscriber.subscriptions;
     if (isObject(subscriptions) && Object.keys(subscriptions).some(function (key) {
@@ -380,69 +201,6 @@
 
   function successful(response) {
     return response && (response.status === undefined || /^(?:HTTP\/\S+\s+)?200(?:\s|$)/.test(String(response.status)));
-  }
-
-  function aiProbe(prefix, response) {
-    function record(signal) { diagnostic(prefix + " " + signal); }
-    record("response observed");
-    var status = String(response.status === undefined ? "" : response.status).match(/^(?:HTTP\/\S+\s+)?(\d{3})(?:\s|$)/);
-    var code = status ? status[1] : "";
-    record(code ? (["200", "400", "401", "403", "404", "409", "429", "500", "502", "503"].indexOf(code) >= 0 ? "HTTP " + code : "HTTP other") : "HTTP unavailable");
-    if (typeof response.body !== "string" || !response.body.length) { saveAiWords(prefix, []); saveAiShape(prefix, undefined); record("body missing"); return; }
-    var body;
-    try { body = JSON.parse(response.body); }
-    catch (error) { saveAiWords(prefix, []); saveAiShape(prefix, undefined); record("body not JSON"); return; }
-    saveAiShape(prefix, body);
-    if (!isObject(body)) { saveAiWords(prefix, []); record("JSON unexpected shape"); return; }
-    // Locket can wrap its own status/errors inside an HTTP 200 result.
-    // Inspect only protocol envelopes; never persist any error/message content.
-    var envelopes = [body, body.result, body.data, isObject(body.result) ? body.result.data : null];
-    var failure = null, errorList = false, applicationStatuses = [], messages = [];
-    function collectMessages(value, depth) {
-      if (depth > 3 || messages.length >= 20 || !value) return;
-      if (typeof value === "string") messages.push(value.slice(0, 4096));
-      else if (Array.isArray(value)) value.slice(0, 10).forEach(function (item) { collectMessages(item, depth + 1); });
-      else if (isObject(value)) {
-        if (typeof value.message === "string") collectMessages(value.message, depth + 1);
-        else Object.keys(value).slice(0, 10).forEach(function (key) { collectMessages(value[key], depth + 1); });
-      }
-    }
-    envelopes.forEach(function (envelope) {
-      if (!isObject(envelope)) return;
-      var applicationStatus = protocolNumber(envelope.status);
-      if (applicationStatus !== null && applicationStatuses.indexOf(applicationStatus) < 0) applicationStatuses.push(applicationStatus);
-      if (envelope.error && (!Array.isArray(envelope.error) || envelope.error.length)) {
-        if (!failure) failure = envelope.error;
-        collectMessages(envelope.error, 0);
-      }
-      ["errors", "errorMessages", "error_messages", "validation_errors", "validationErrors", "non_field_errors"].forEach(function (key) {
-        var value = envelope[key];
-        if ((Array.isArray(value) && value.length) || (isObject(value) && Object.keys(value).length) || (typeof value === "string" && value.length)) {
-          errorList = true;
-          collectMessages(value, 0);
-        }
-      });
-    });
-    saveAiWords(prefix, messages);
-    if (applicationStatuses.length) {
-      record("wrapped status present");
-      if (applicationStatuses.some(function (status) { return status >= 200 && status < 300; })) record("wrapped status 2xx");
-      if (applicationStatuses.some(function (status) { return status >= 100 && status < 600 && (status < 200 || status >= 300); })) record("wrapped status non-2xx");
-    }
-    if (errorList) record("wrapped error list present");
-    if (failure || errorList || applicationStatuses.some(function (status) { return status >= 400 && status < 600; })) {
-      record("error present");
-      var errorCode = isObject(failure) ? failure.status || failure.code : "";
-      var normalized = typeof errorCode === "string" ? errorCode.toLowerCase().replace(/[_-]/g, " ") : "";
-      var recognized = ["unauthenticated", "permission denied", "failed precondition", "resource exhausted", "invalid argument", "not found", "internal", "unavailable"];
-      record("error " + (recognized.indexOf(normalized) >= 0 ? normalized : "unknown"));
-      var message = messages.join("\n").replace(/(?:https?:\/\/|gs:\/\/|www\.)\S+|\S+@\S+/gi, " ")
-        .replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ");
-      if (/\bgold\b|subscription|premium|subscribe|đăng ký|trả phí/i.test(message)) record("error mentions subscription");
-      if (/preset|\bfilter\b|hiệu ứng/i.test(message)) record("error mentions preset");
-    } else if (Object.prototype.hasOwnProperty.call(body, "result") || Object.prototype.hasOwnProperty.call(body, "data")) {
-      record("result present");
-    }
   }
 
   function configObject(entries, key) {
@@ -499,7 +257,7 @@
           preserved.push(copy);
         } else preserved.push(group);
       });
-      var own = { section: ownSection, items: PERSONAL_CAPTIONS.map(function (row, index) {
+      var own = { section: ownSection, items: readPreferences().captions.map(function (row, index) {
         return {
           overlay_id: prefix + row[0], source: "remote", sort_order: index,
           caption: {
@@ -510,65 +268,13 @@
         };
       }) };
       overlays.suggestions_enabled = true;
-      entries.overlay_items = JSON.stringify([own].concat(preserved));
+      entries.overlay_items = JSON.stringify(own.items.length ? [own].concat(preserved) : preserved);
       entries.overlays_v2_config = JSON.stringify(overlays);
       entries.overlay_navigator_enabled = "true";
       entries.captions_enabled = "true";
       diagnostic("captions patched");
     } catch (error) {
       diagnostic("captions skipped schema");
-    }
-  }
-
-  function aiFilters(entries) {
-    try {
-      var config = configObject(entries, "camera_filter_config");
-      var gates = configObject(entries, "feature_gates");
-      var upsell = configObject(entries, "upsell_features");
-      var groupKeys = ["sheet_filters", "filter_groups"];
-      // Validate both layouts before changing anything; preserve unfamiliar data.
-      groupKeys.forEach(function (key) {
-        var value = config[key];
-        if (value !== undefined && (!Array.isArray(value) || value.some(function (group) {
-          return !isObject(group) || (group.filter_ids !== undefined &&
-            (!Array.isArray(group.filter_ids) || group.filter_ids.some(function (id) { return typeof id !== "string"; })));
-        }))) throw new Error("Unexpected filter groups");
-      });
-      if (config.picker_filters !== undefined && (!Array.isArray(config.picker_filters) ||
-          config.picker_filters.some(function (id) { return typeof id !== "string"; }))) {
-        throw new Error("Unexpected filter picker");
-      }
-      var ownIds = AI_FILTER_GROUPS.map(function (group) { return group.id; });
-      var merged = {};
-      Object.keys(config).forEach(function (key) { merged[key] = config[key]; });
-      groupKeys.forEach(function (key) {
-        merged[key] = AI_FILTER_GROUPS.concat((config[key] || []).filter(function (group) {
-          return ownIds.indexOf(group.id) < 0;
-        }));
-      });
-      merged.picker_filters = (config.picker_filters || []).slice();
-      AI_FILTER_GROUPS.forEach(function (group) {
-        group.filter_ids.forEach(function (id) {
-          if (merged.picker_filters.indexOf(id) < 0) merged.picker_filters.push(id);
-        });
-      });
-      merged.allows_custom_filters = true;
-      merged.show_filter_button = true;
-      merged.sheet_enabled = true;
-      // Match the original module's picker presentation and theme feature flags.
-      merged.open_sheet_immediately = true;
-      gates.camera_filter_sheet = "enabled";
-      gates.camera_theme = "enabled";
-      upsell.camera_theme = true;
-      entries.camera_filter_config = JSON.stringify(merged);
-      entries.feature_gates = JSON.stringify(gates);
-      entries.upsell_features = JSON.stringify(upsell);
-      // This cache controls preset fetching, not Firebase's minimumFetchInterval.
-      entries.camera_filter_fetch_cache_max_age_seconds = "0";
-      diagnostic("filters patched");
-      diagnostic("filter theme gate patched");
-    } catch (error) {
-      diagnostic("filters skipped schema");
     }
   }
 
@@ -604,11 +310,10 @@
       return false;
     }
 
-    ["camera_roll", "longer_video", "video", "custom_widget_frames"].forEach(function (key) {
+    ["camera_roll", "longer_video", "video"].forEach(function (key) {
       gates[key] = "enabled";
     });
     upsell.camera_roll = true;
-    upsell.custom_widget_frames = true;
     ["gold_max_duration", "goldMaxDuration", "max_duration", "maxDuration"].forEach(function (key) {
       camera[key] = VIDEO_SECONDS;
       roll[key] = VIDEO_SECONDS;
@@ -631,125 +336,69 @@
       entries[key] = String(VIDEO_SECONDS) + ".0";
     });
     personalCaptions(entries);
-    aiFilters(entries);
-    diagnostic("widget gates patched");
     return true;
   }
 
-  var result = {};
-  try {
-    var request = typeof $request === "undefined" ? null : $request;
-    var response = typeof $response === "undefined" ? null : $response;
-    if (request && /^http:\/\/locket-local\.test\/status(?:\?[^#]*)?$/.test(request.url || "")) {
-      $done(diagnosticPage());
-      return;
+
+  function revenueCat(request, reply) {
+    if (!reply) {
+      if (!hasLocketIdentity(request.headers)) { diagnostic("revenuecat skipped identity"); return {}; }
+      var headers = {};
+      Object.keys(request.headers || {}).forEach(function (key) { if (!/^(x-revenuecat-etag|if-none-match|if-modified-since)$/i.test(key)) headers[key] = request.headers[key]; });
+      diagnostic("revenuecat request ready"); return { headers: headers };
     }
-    diagnostic(response ? "hook response" : "hook request");
-    var aiEndpoint = request && (request.url || "").match(/^https:\/\/api\.locketcamera\.com\/(getFilters|generateFilteredImage)\/?(?:\?[^#]*)?$/);
-    if (aiEndpoint && response) {
-      aiProbe(aiEndpoint[1] === "getFilters" ? "AI catalog" : "AI generation", response);
-      // Observe these two responses unchanged, including denials and errors.
-    } else if (request && /^https:\/\/api\.locketcamera\.com\/[^#]+$/.test(request.url || "")) {
-      if (response) {
-        diagnostic("account hook response");
-        var subject = accountSubject(request.headers);
-        if (!subject) diagnostic("account profile skipped identity");
-        else if (successful(response) && typeof response.body === "string") {
-          var accountBody = JSON.parse(response.body);
-          if (accountProfile(accountBody, subject)) {
-            result = { body: JSON.stringify(accountBody) };
-            diagnostic("account profile gold patched");
-          } else diagnostic("account profile skipped schema");
-        } else diagnostic("account profile skipped status or body");
-      }
-    } else if (request && /^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/[^#]+$/.test(request.url || "")) {
-      if (!response) {
-        var mediaHeaders = {};
-        Object.keys(request.headers || {}).forEach(function (key) {
-          if (!/^(if-none-match|if-modified-since)$/i.test(key)) mediaHeaders[key] = request.headers[key];
-        });
-        result = { headers: mediaHeaders };
-        diagnostic("media request cache cleared");
-      } else if (successful(response) && typeof response.body === "string") {
-        var remoteBody = JSON.parse(response.body);
-        if (mediaConfig(remoteBody)) {
-          result = { body: JSON.stringify(remoteBody) };
-          diagnostic("media patched");
-        } else if (isObject(remoteBody) && ["NO_CHANGE", "EMPTY_CONFIG", "NO_TEMPLATE"].indexOf(remoteBody.state) >= 0) {
-          diagnostic("media response without full update");
-        } else {
-          diagnostic("media skipped schema");
-        }
-      } else {
-        diagnostic("media skipped status or body");
-      }
-    } else if (request && /^https:\/\/api\.(?:revenuecat|rc-backup)\.com\/v1\/(?:receipts|subscribers\/[^/?#]+)\/?(?:\?[^#]*)?$/.test(request.url || "")) {
-      if (!response) {
-        if (hasLocketIdentity(request.headers)) {
-          var requestHeaders = {};
-          Object.keys(request.headers || {}).forEach(function (key) {
-            if (!/^(x-revenuecat-etag|if-none-match|if-modified-since)$/i.test(key)) {
-              requestHeaders[key] = request.headers[key];
-            }
-          });
-          result = { headers: requestHeaders };
-          diagnostic("revenuecat request ready");
-        } else {
-          diagnostic("revenuecat skipped identity");
-        }
-      } else if (successful(response) && typeof response.body === "string") {
-        var body = JSON.parse(response.body);
-        var subscriber = isObject(body) && body.subscriber;
-        if (isObject(subscriber) && (hasLocketIdentity(request.headers) || (!getHeader(request.headers, "X-Client-Bundle-ID") && hasLocketProduct(subscriber)))) {
-          // Refuse an unexpected schema rather than replacing existing data.
-          if ((subscriber.subscriptions === undefined || isObject(subscriber.subscriptions)) &&
-              (subscriber.entitlements === undefined || isObject(subscriber.entitlements))) {
-            var product = "locket_1600_1y";
-            var purchased = "2020-01-01T00:00:00Z";
-            var expires = "2099-01-01T00:00:00Z";
-            subscriber.subscriptions = subscriber.subscriptions || {};
-            subscriber.entitlements = subscriber.entitlements || {};
-            subscriber.subscriptions[product] = {
-              purchase_date: purchased,
-              original_purchase_date: purchased,
-              expires_date: expires,
-              grace_period_expires_date: null,
-              billing_issues_detected_at: null,
-              unsubscribe_detected_at: null,
-              refunded_at: null,
-              auto_resume_date: null,
-              period_type: "normal",
-              store: "app_store",
-              ownership_type: "PURCHASED",
-              is_sandbox: false
-            };
-            subscriber.entitlements.Gold = {
-              product_identifier: product,
-              purchase_date: purchased,
-              original_purchase_date: purchased,
-              expires_date: expires,
-              grace_period_expires_date: null,
-              ownership_type: "PURCHASED",
-              store: "app_store"
-            };
-            result = { body: JSON.stringify(body) };
-            diagnostic("revenuecat patched");
-          } else {
-            diagnostic("revenuecat skipped schema");
-          }
-        } else {
-          diagnostic("revenuecat skipped identity or subscriber");
-        }
-      } else {
-        diagnostic("revenuecat skipped status or body");
-      }
-    } else {
-      diagnostic("skipped route");
+    if (!successful(reply) || typeof reply.body !== "string") { diagnostic("revenuecat skipped status or body"); return {}; }
+    var body = JSON.parse(reply.body), subscriber = isObject(body) && body.subscriber;
+    if (!isObject(subscriber) || !(hasLocketIdentity(request.headers) || (!getHeader(request.headers, "X-Client-Bundle-ID") && hasLocketProduct(subscriber)))) {
+      diagnostic("revenuecat skipped identity or subscriber"); return {};
     }
-  } catch (error) {
-    // Invalid JSON, error responses and unsupported shapes pass through unchanged.
-    result = {};
-    diagnostic("error invalid body or schema");
+    if ((subscriber.subscriptions !== undefined && !isObject(subscriber.subscriptions)) || (subscriber.entitlements !== undefined && !isObject(subscriber.entitlements))) {
+      diagnostic("revenuecat skipped schema"); return {};
+    }
+    var product = "locket_1600_1y", purchased = "2020-01-01T00:00:00Z", expires = "2099-01-01T00:00:00Z";
+    subscriber.subscriptions = subscriber.subscriptions || {};
+    subscriber.entitlements = subscriber.entitlements || {};
+    subscriber.subscriptions[product] = { purchase_date: purchased, original_purchase_date: purchased, expires_date: expires,
+      grace_period_expires_date: null, billing_issues_detected_at: null, unsubscribe_detected_at: null, refunded_at: null,
+      auto_resume_date: null, period_type: "normal", store: "app_store", ownership_type: "PURCHASED", is_sandbox: false };
+    subscriber.entitlements.Gold = { product_identifier: product, purchase_date: purchased, original_purchase_date: purchased,
+      expires_date: expires, grace_period_expires_date: null, ownership_type: "PURCHASED", store: "app_store" };
+    diagnostic("revenuecat patched"); return { body: JSON.stringify(body) };
   }
-  $done(result);
+
+  var request = typeof $request === "undefined" ? null : $request;
+  var reply = typeof $response === "undefined" ? null : $response;
+  var prefs, post = request && /^https:\/\/(?:api\.locketcamera\.com|us-central1-locket-4252a\.cloudfunctions\.net)\/postMoment[^/?#]*\/?(?:\?[^#]*)?$/.test(request.url || "");
+  try {
+    if (request && /^http:\/\/locket-local\.test\/custom\/?$/.test(request.url || "")) return finish(settingsPage("Các tùy chỉnh chỉ lưu trên iPhone của bạn."));
+    if (request && request.url === "http://locket-local.test/custom/save") return finish(savePreferences(request));
+    if (request && /^http:\/\/locket-local\.test\/status(?:\?[^#]*)?$/.test(request.url || "")) return finish(statusPage());
+    diagnostic(reply ? "hook response" : "hook request");
+    if (post) {
+      prefs = readPreferences();
+      if (!reply) return finish(privatePost(request, prefs));
+      if (prefs.privateMode === true) observePrivate(reply);
+      return finish({});
+    }
+    if (request && /^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/[^#]+$/.test(request.url || "")) {
+      if (!reply) {
+        var headers = {};
+        Object.keys(request.headers || {}).forEach(function (key) { if (!/^(if-none-match|if-modified-since)$/i.test(key)) headers[key] = request.headers[key]; });
+        diagnostic("media request cache cleared"); return finish({ headers: headers });
+      }
+      if (!successful(reply) || typeof reply.body !== "string") { diagnostic("media skipped status or body"); return finish({}); }
+      var body = JSON.parse(reply.body);
+      if (mediaConfig(body)) { diagnostic("media patched"); return finish({ body: JSON.stringify(body) }); }
+      if (isObject(body) && ["NO_CHANGE", "EMPTY_CONFIG", "NO_TEMPLATE"].indexOf(body.state) >= 0) diagnostic("media response without full update");
+      else diagnostic("media skipped schema");
+      return finish({});
+    }
+    if (request && /^https:\/\/api\.(?:revenuecat|rc-backup)\.com\/v1\/(?:receipts|subscribers\/[^/?#]+)\/?(?:\?[^#]*)?$/.test(request.url || "")) return finish(revenueCat(request, reply));
+    diagnostic("skipped route"); finish({});
+  } catch (error) {
+    diagnostic("error invalid body or schema");
+    if (post && !reply) return finish(blockPrivate());
+    if (request && /^http:\/\/locket-local\.test\//.test(request.url || "")) return finish(response(500, "Chưa đọc/lưu được tùy chỉnh. Kiểm tra module và mở lại trang."));
+    finish({});
+  }
 }());
