@@ -1,4 +1,4 @@
-/* Shadowrocket request/response hook, v6. Runs locally; no network calls.
+/* Shadowrocket request/response hook, v7. Runs locally; no network calls.
  * Diagnostic logs contain fixed labels only, never request/response data.
  * Experimental client-side response override, not an App Store subscription.
  * Keep the private CA key on your device. See HUONG-DAN.txt.
@@ -6,7 +6,26 @@
 (function () {
   "use strict";
   var VIDEO_SECONDS = 30;
-  var DIAGNOSTIC_PREFIX = "locket-local.v6.event.";
+  // Edit this list to personalize captions. IDs must stay unique and stable.
+  var PERSONAL_CAPTIONS = [
+    ["low_battery", "Đã có mặt, chưa có pin", "🔋", "#243B55", "#141E30"],
+    ["beta_self", "Bản thân hôm nay vẫn đang chạy thử", "🛠️", "#5B247A", "#1B1464"],
+    ["life_plan", "Ảnh nét, kế hoạch cuộc đời thì chưa", "📸", "#134E5E", "#286B57"],
+    ["loading", "Não đang tải, mặt đã lên hình", "🧠", "#403B4A", "#5B4968"],
+    ["deadline", "Deadline đang đợi, tôi đang tạo dáng", "⏳", "#7B1E3C", "#B33752"],
+    ["achievement", "Thành tựu hôm nay: có ảnh mới", "🏆", "#674100", "#946300"],
+    ["check_in", "Đăng cho có mặt trong ngày của bạn", "💌", "#873B72", "#55305D"],
+    ["pause_drama", "Tạm gác drama, đăng tấm đã", "🍿", "#7A2F16", "#A74423"],
+    ["tiny_joy", "Niềm vui bé xíu, chiếm trọn khung hình", "🌱", "#1B5E45", "#287A59"],
+    ["snack", "Đang tiết kiệm, trừ khoản ăn vặt", "🍟", "#8C3A10", "#B45B16"],
+    ["sleepy", "Mắt mở cho đủ thủ tục", "😴", "#37316B", "#514684"],
+    ["weekend", "Tâm hồn cuối tuần, lịch vẫn thứ hai", "🛋️", "#1C4E80", "#356D9B"],
+    ["many_thoughts", "Trông bình thường, nghĩ đủ thứ", "💭", "#455A64", "#263238"],
+    ["little_miss", "Một chút nhảm, một chút nhớ", "🫶", "#8E3153", "#B04C70"],
+    ["no_plot", "Không có nội dung, chỉ có tôi", "🪄", "#5E2587", "#8738A6"],
+    ["side_quest", "Nhiệm vụ phụ: làm bạn bật cười", "🎮", "#174C56", "#24747D"]
+  ];
+  var DIAGNOSTIC_PREFIX = "locket-local.v7.event.";
   var DIAGNOSTIC_EVENTS = [
     "hook request", "hook response", "revenuecat request ready",
     "revenuecat patched", "media patched", "revenuecat skipped identity",
@@ -16,7 +35,8 @@
     "media request cache cleared", "media state NO_CHANGE", "media state EMPTY_CONFIG",
     "media state NO_TEMPLATE", "media missing state", "media unsupported state",
     "media invalid root", "media missing entries", "media invalid entries",
-    "media invalid recording", "media response without full update"
+    "media invalid recording", "media response without full update",
+    "captions patched", "captions skipped schema", "widget gates patched"
   ];
 
   function readDiagnostic(index) {
@@ -34,7 +54,7 @@
 
   function diagnostic(label) {
     if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[LL6] " + label);
+      console.log("[LL7] " + label);
     }
     // One bounded key per fixed event; never store URLs, headers, IDs or bodies.
     try {
@@ -53,9 +73,9 @@
   function diagnosticPage() {
     var storageAvailable = typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function";
     var html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">' +
-      '<title>Locket Local Diagnostic v6</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
+      '<title>Locket Local Diagnostic v7</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
       'h1{font-size:23px}article{border:1px solid #444;border-radius:10px;padding:12px;margin:10px 0}' +
-      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v6</h1>' +
+      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v7</h1>' +
       '<p>This page confirms the local status hook ran. It does not prove Gold works.</p>' +
       '<p>Recording target: 30 seconds for both default and gold branches when media is patched.</p>' +
       '<p>Storage: ' + (storageAvailable ? 'read API available' : 'UNAVAILABLE') + '</p>' +
@@ -65,7 +85,7 @@
       return '<article>' + label + '<br><b>' + (value ? 'OBSERVED ' + value.count : 'NOT OBSERVED') + '</b>' +
         (value ? '<br><small>Last seen (UTC): ' + value.last + '</small>' : '') + '</article>';
     }
-    ["revenuecat patched", "media request cache cleared", "media patched"].forEach(function (label) {
+    ["revenuecat patched", "media request cache cleared", "media patched", "captions patched", "widget gates patched"].forEach(function (label) {
       html += eventCard(label, DIAGNOSTIC_EVENTS.indexOf(label));
     });
     html += '<h2>Media response details</h2>';
@@ -150,6 +170,63 @@
     return branch;
   }
 
+  function personalCaptions(entries) {
+    // Optional caption data must not break the working media/Gold patch.
+    try {
+      var groups = entries.overlay_items;
+      if (groups === undefined || groups === "") {
+        // Seed known local controls only when there is no remote list to keep.
+        groups = [{ section: "Chú thích có sẵn", items: [
+          "standard", "poll", "color_palette", "review", "music", "location",
+          "weather", "time", "streak", "star_sign", "quote", "breaking_news"
+        ].map(function (type, index) {
+          return { overlay_id: "caption:" + type, source: "local", caption: { type: type }, sort_order: index };
+        }) }];
+      }
+      else if (typeof groups === "string") groups = JSON.parse(groups);
+      if (!Array.isArray(groups) || groups.some(function (group) {
+        return !isObject(group) || !Array.isArray(group.items) || group.items.some(function (item) {
+          return !isObject(item);
+        });
+      })) throw new Error("Unexpected caption groups");
+      var overlays = configObject(entries, "overlays_v2_config");
+      var ownSection = "✨ Chú thích riêng";
+      var prefix = "caption:alkala_personal_";
+      var preserved = [];
+      groups.forEach(function (group) {
+        var remaining = group.items.filter(function (item) {
+          return typeof item.overlay_id !== "string" || item.overlay_id.indexOf(prefix) !== 0;
+        });
+        if (remaining.length !== group.items.length) {
+          // Only remove our own IDs, retaining every other field and item.
+          if (!remaining.length && group.section === ownSection) return;
+          var copy = {};
+          Object.keys(group).forEach(function (key) { copy[key] = group[key]; });
+          copy.items = remaining;
+          preserved.push(copy);
+        } else preserved.push(group);
+      });
+      var own = { section: ownSection, items: PERSONAL_CAPTIONS.map(function (row, index) {
+        return {
+          overlay_id: prefix + row[0], source: "remote", sort_order: index,
+          caption: {
+            type: "static_content", text: row[1],
+            background: { colors: [row[3], row[4]] },
+            icon: { type: "emoji", data: row[2] }, max_lines: 2, text_color: "#FFFFFF"
+          }
+        };
+      }) };
+      overlays.suggestions_enabled = true;
+      entries.overlay_items = JSON.stringify([own].concat(preserved));
+      entries.overlays_v2_config = JSON.stringify(overlays);
+      entries.overlay_navigator_enabled = "true";
+      entries.captions_enabled = "true";
+      diagnostic("captions patched");
+    } catch (error) {
+      diagnostic("captions skipped schema");
+    }
+  }
+
   function mediaConfig(body) {
     if (!isObject(body)) {
       diagnostic("media invalid root");
@@ -182,10 +259,11 @@
       return false;
     }
 
-    ["camera_roll", "longer_video", "video"].forEach(function (key) {
+    ["camera_roll", "longer_video", "video", "custom_widget_frames"].forEach(function (key) {
       gates[key] = "enabled";
     });
     upsell.camera_roll = true;
+    upsell.custom_widget_frames = true;
     ["gold_max_duration", "goldMaxDuration", "max_duration", "maxDuration"].forEach(function (key) {
       camera[key] = VIDEO_SECONDS;
       roll[key] = VIDEO_SECONDS;
@@ -207,6 +285,8 @@
     ["camera_roll_video_max_duration", "camera_roll_max_duration", "camera_roll_duration", "max_video_duration", "video_max_duration", "video_trim_max_duration", "trim_max_duration", "gold_max_duration", "goldMaxDuration"].forEach(function (key) {
       entries[key] = String(VIDEO_SECONDS) + ".0";
     });
+    personalCaptions(entries);
+    diagnostic("widget gates patched");
     return true;
   }
 

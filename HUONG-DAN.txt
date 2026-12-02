@@ -1,84 +1,88 @@
-LOCKET LOCAL DIAGNOSTIC v6
+LOCKET LOCAL DIAGNOSTIC v7
 
-ĐÃ QUAN SÁT TRÊN IPHONE
-Ảnh v4 của bạn cho thấy revenuecat patched = OBSERVED và media skipped
-schema = OBSERVED. Đây là bằng chứng nhánh cấu hình media đã chạy nhưng
-không áp dụng bản sửa; chưa cho biết chính xác trường nào khác dự kiến.
+THAY ĐỔI
+- Thêm 16 chú thích tiếng Việt do bản này soạn riêng trong nhóm
+  “✨ Chú thích riêng”, có emoji và nền chuyển màu.
+- Giữ các nhóm chú thích do phản hồi hiện tại cung cấp. Khi chưa có danh sách
+  từ máy chủ, bổ sung các điều khiển chú thích cục bộ đã đối chiếu.
+- Cập nhật lại không nhân đôi chú thích riêng. Nếu dữ liệu chú thích không
+  đúng cấu trúc, giữ dữ liệu đó và tiếp tục xử lý phần media đang hoạt động.
+- Bật feature_gates.custom_widget_frames và upsell_features.custom_widget_frames.
+  Giữ danh mục/hình khung có sẵn; bản này không tạo hoặc tải khung ảnh mới.
+- Giữ mục tiêu quay 30 giây của v6 cho cả default và gold (30000 ms).
+  Chưa xác nhận tính năng quay 30 giây hay khung widget trên iPhone của bạn.
 
-THAY ĐỔI v6
-- V5 chỉ đặt camera_video_recording.gold.maximum_duration; default giữ mức
-  cũ (có thể 5000 ms). V6 đặt cả default và gold thành 30000 ms (30 giây).
-- Khi thiếu nhánh/trường định dạng, bổ sung size=1080, file_type=mp4,
-  video_codec=h265 theo bộ gốc đã đối chiếu. Giữ giá trị chất lượng/codec
-  sẵn có; chỉ thay giới hạn thời lượng trên cả hai nhánh.
-- Đây là bản sửa cho giới hạn quay. Vẫn phải thử quay và gửi video trên
-  iPhone, không suy ra thành công thực tế từ kiểm tra mô phỏng.
+CẬP NHẬT TRÊN IPHONE
+1. Trong Shadowrocket > Config > Modules, cập nhật/thêm module:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=7
+2. Chỉ bật một module Locket. Tên cần thấy: Locket Local Diagnostic v7.
+   Dùng Use Config / Compile Config theo cấu hình hiện tại.
+   Kiểm tra Script URL kết thúc bằng locket-local.js?v=7.
+3. Giữ DNS Tự động, HTTPS Decryption và CA đang được tin cậy như trước.
+   Không cần tạo lại chứng chỉ.
+4. Đóng hẳn Locket, tắt/bật Shadowrocket rồi mở Locket.
+   Chụp/chọn ảnh, mở phần chọn chú thích và tìm “✨ Chú thích riêng”.
+   Nếu cấu hình mới chưa hiện, đợi app tải cấu hình rồi đóng/mở lại Locket.
+   Hook chỉ chạy khi Locket thực sự gửi yêu cầu mạng.
 
-Các phần xử lý cache đã có ở v5 được giữ lại:
-- Thêm http-request hook cho đúng Firebase Remote Config dự án locket-4252a.
-- Loại bỏ If-None-Match / If-Modified-Since nếu có, giữ nguyên header xác thực
-  và body yêu cầu. Mục tiêu là nhận template đầy đủ thay cho trả lời cache.
-- Nhận diện rõ NO_CHANGE, EMPTY_CONFIG, NO_TEMPLATE, thiếu/sai entries và
-  cấu trúc recording không phù hợp. Không tạo UPDATE chỉ có vài tham số
-  từ một phản hồi NO_CHANGE, vì có thể làm mất cấu hình khác trong cache.
-- Chỉ sửa media khi có phản hồi UPDATE với entries hợp lệ.
-- Bộ đếm v6 tách khỏi v4. Mục media request cache cleared cho biết hook
-  đã áp dụng xử lý header; không khẳng định header cache ban đầu có tồn tại.
-
-CẬP NHẬT MODULE, GIỮ CẤU HÌNH VÀ CA ĐANG HOẠT ĐỘNG
-Trong Shadowrocket > Config > Modules, cập nhật/thêm module:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=5
-Chỉ bật một module Locket. Tên cần thấy: Locket Local Diagnostic v6.
-Chọn Use Config / Compile Config. Script URL phải kết thúc bằng:
-locket-local.js?v=5
-Giữ DNS Tự động, HTTPS Decryption và CA đang được tin cậy như trước.
-Không thay bằng config độc lập chỉ để cập nhật module.
-
-THỬ QUAY 30 GIÂY VÀ XEM KẾT QUẢ
-1. Đóng Locket, tắt/bật lại Shadowrocket rồi mở Locket và thử quay qua 5 giây.
-   Sau khi media patched đã tăng ở v6, đóng/mở lại Locket để thử cấu hình
-   vừa tải nếu app dùng cơ chế kích hoạt ở lần khởi động sau.
-   Thử quay đến 30 giây, gửi và xem lại video đã gửi để đối chiếu thời lượng.
-2. Trên Safari của chính iPhone, mở hoặc tải lại:
+KIỂM TRA KHI CHƯA THẤY CHÚ THÍCH
+Trên Safari của chính iPhone, mở:
 http://locket-local.test/status
-3. Xác nhận tiêu đề Diagnostic v6 và gửi ảnh các mục đầu:
-   revenuecat patched
-   media request cache cleared
-   media patched
-   Media response details
-4. All diagnostic events chứa toàn bộ bộ đếm nếu cần xem thêm.
+Tiêu đề cần là Diagnostic v7. Những mục cần xem:
+- media request cache cleared: hook yêu cầu Firebase đã chạy.
+- media patched: đã sửa một phản hồi UPDATE hợp lệ.
+- captions patched: đã chèn nhóm chú thích riêng vào phản hồi.
+- widget gates patched: đã bật hai cờ khung widget trong phản hồi.
+OBSERVED chỉ xác nhận xử lý cấu hình, chưa chứng minh app đã hiển thị/áp dụng.
+Nếu captions skipped schema tăng, dữ liệu chú thích được giữ nguyên.
+Media response details phân biệt NO_CHANGE, thiếu entries và schema không hợp lệ.
+Không tạo một UPDATE thiếu dữ liệu từ NO_CHANGE để tránh mất cấu hình khác.
 
-OBSERVED = nhánh đó đã chạy. Không đồng nghĩa máy chủ chấp nhận video/ảnh.
-NOT OBSERVED = chưa ghi nhận sự kiện ở phiên bản này. V5 chỉ xử lý khi app
-thực sự gửi yêu cầu mạng; nó không điều khiển lịch fetch bên trong app.
-Nếu media patched đã tăng mà giao diện chưa đổi, app có thể cần kích hoạt
-cấu hình đã tải trong một lần khởi động tiếp theo. Chưa xác nhận cách Locket
-hiện tại kích hoạt các tham số đó.
-Nếu Safari không mở được trang hoặc Storage UNAVAILABLE, gửi thông báo lỗi.
-Chưa cần xóa app, đăng xuất hay tạo lại chứng chỉ chỉ để thu thập kết quả.
+CÁC CÂU RIÊNG
+1. Đã có mặt, chưa có pin
+2. Bản thân hôm nay vẫn đang chạy thử
+3. Ảnh nét, kế hoạch cuộc đời thì chưa
+4. Não đang tải, mặt đã lên hình
+5. Deadline đang đợi, tôi đang tạo dáng
+6. Thành tựu hôm nay: có ảnh mới
+7. Đăng cho có mặt trong ngày của bạn
+8. Tạm gác drama, đăng tấm đã
+9. Niềm vui bé xíu, chiếm trọn khung hình
+10. Đang tiết kiệm, trừ khoản ăn vặt
+11. Mắt mở cho đủ thủ tục
+12. Tâm hồn cuối tuần, lịch vẫn thứ hai
+13. Trông bình thường, nghĩ đủ thứ
+14. Một chút nhảm, một chút nhớ
+15. Không có nội dung, chỉ có tôi
+16. Nhiệm vụ phụ: làm bạn bật cười
+
+TỰ CHỈNH
+Trong locket-local.js, sửa PERSONAL_CAPTIONS ở đầu file.
+Mỗi dòng: [id, nội dung, emoji, màu nền 1, màu nền 2].
+Giữ id duy nhất, ổn định; màu dạng #RRGGBB. Không cần thêm URL ảnh.
+Các câu này do bản riêng soạn, không sao chép bộ chú thích mặc định.
+Không có danh mục chính thức đầy đủ để bảo đảm tuyệt đối không trùng câu.
 
 PHẠM VI VÀ KIỂM TRA
-Không có tên miền giải mã HTTPS mới. HTTP status hook trả lời cục bộ như v4.
-Chỉ nhãn cố định, bộ đếm và thời điểm được lưu trên thiết bị; không lưu token,
-ID, URL người dùng hay body. Không gửi dữ liệu chẩn đoán lên máy chủ.
-36 kiểm tra mô phỏng đã đạt. Chưa xác nhận v6 mở được tính năng thực tế trên
-iPhone; kết quả tiếp theo cần dựa vào trang chẩn đoán và thao tác trong app.
+40 kiểm tra mô phỏng đã đạt: giữ nhóm ngoài, không trùng ID khi cập nhật,
+bỏ qua dữ liệu chú thích lỗi mà vẫn giữ media, giữ tài nguyên khung sẵn có,
+cùng các kiểm tra phạm vi ứng dụng, cache, thời lượng và chẩn đoán trước đó.
+Chưa thử trực tiếp giao diện iPhone cho các bổ sung v7.
+Không thêm tên miền giải mã HTTPS. Không có yêu cầu mạng trong JS.
+Chẩn đoán chỉ lưu nhãn cố định, bộ đếm và thời điểm trên iPhone.
+Các sửa đổi phía máy khách không tạo gói đăng ký App Store.
 
 LINK KHÁC
 JS:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=5
-Config độc lập (cần cấu hình HTTPS Decryption/CA trên thiết bị):
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=5
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=7
+Config độc lập (chỉ dùng khi bạn đang dùng kiểu config này):
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=7
 
-NGUỒN ĐỐI CHIẾU
-Firebase iOS SDK: header cache và phản hồi fetch
-https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseRemoteConfig/Sources/RCNConfigFetch.m
-Firebase iOS SDK: các trạng thái UPDATE / NO_CHANGE
-https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseRemoteConfig/Sources/RCNConfigContent.m
-Các trường Locket Remote Config của @duyvinh09:
+NGUỒN ĐỐI CHIẾU CẤU TRÚC
+Các trường overlay_items, static_content và custom_widget_frames:
 https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
-RevenueCat iOS SDK:
-https://github.com/RevenueCat/purchases-ios/blob/main/Sources/Networking/HTTPClient/HTTPClient.swift
-
-Nguồn đối chiếu cấu hình quay có cả nhánh default và gold:
+Cấu hình quay đã đối chiếu cả default và gold:
 https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locket_remote.js
+Firebase iOS SDK (cache và trạng thái fetch):
+https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseRemoteConfig/Sources/RCNConfigFetch.m
+https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseRemoteConfig/Sources/RCNConfigContent.m

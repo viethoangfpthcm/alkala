@@ -1,6 +1,6 @@
 #!url=https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.sgmodule
-#!name=Locket Local Diagnostic v6
-#!desc=Gold response + camera roll + 30-second media configuration. Experimental.
+#!name=Locket Local Diagnostic v7
+#!desc=Personal captions + widget frame gates + 30-second media configuration. Experimental.
 
 [Rule]
 DOMAIN,locket-local.test,DIRECT
@@ -9,11 +9,11 @@ DOMAIN,locket-local.test,DIRECT
 locket-local.test = 198.18.0.1
 
 [Script]
-locket-media-request = type=http-request,pattern=^https://firebaseremoteconfig\.googleapis\.com/v1/projects/locket-4252a/[^#]+$,requires-body=false,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=6
-locket-status = type=http-request,pattern=^http://locket-local\.test/status(\?[^#]*)?$,requires-body=false,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=6
-locket-request = type=http-request,pattern=^https://api\.(revenuecat|rc-backup)\.com/v1/(receipts|subscribers/[^/?#]+)/?(\?[^#]*)?$,requires-body=false,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=6
-locket-response = type=http-response,pattern=^https://api\.(revenuecat|rc-backup)\.com/v1/(receipts|subscribers/[^/?#]+)/?(\?[^#]*)?$,requires-body=true,max-size=1048576,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=6
-locket-media = type=http-response,pattern=^https://firebaseremoteconfig\.googleapis\.com/v1/projects/locket-4252a/[^#]+$,requires-body=true,max-size=1048576,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=6
+locket-media-request = type=http-request,pattern=^https://firebaseremoteconfig\.googleapis\.com/v1/projects/locket-4252a/[^#]+$,requires-body=false,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=7
+locket-status = type=http-request,pattern=^http://locket-local\.test/status(\?[^#]*)?$,requires-body=false,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=7
+locket-request = type=http-request,pattern=^https://api\.(revenuecat|rc-backup)\.com/v1/(receipts|subscribers/[^/?#]+)/?(\?[^#]*)?$,requires-body=false,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=7
+locket-response = type=http-response,pattern=^https://api\.(revenuecat|rc-backup)\.com/v1/(receipts|subscribers/[^/?#]+)/?(\?[^#]*)?$,requires-body=true,max-size=1048576,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=7
+locket-media = type=http-response,pattern=^https://firebaseremoteconfig\.googleapis\.com/v1/projects/locket-4252a/[^#]+$,requires-body=true,max-size=1048576,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=7
 
 [MITM]
 hostname = %APPEND% api.revenuecat.com, api.rc-backup.com, firebaseremoteconfig.googleapis.com
