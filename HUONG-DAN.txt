@@ -1,73 +1,59 @@
-LOCKET LOCAL DIAGNOSTIC v10.2 — cấu trúc kết quả AI đã che dữ liệu
+LOCKET LOCAL DIAGNOSTIC v10.3 — đọc status/errors bên trong result
 
-BẰNG CHỨNG MỚI
-V10.1 ghi nhận generateFilteredImage trả HTTP 200 và có result hai lần,
-nhưng giao diện vẫn khóa Gold. Chưa có lỗi ở các envelope mà probe đọc.
-HTTP 200 + có result chưa chứng minh ảnh đã tạo hoặc có quyền xem ảnh.
-Cần kiểm tra cấu trúc bên trong result trước khi sửa tiếp.
+VÌ SAO CẦN BẢN NÀY
+Ảnh v10.2 cho thấy result.status là số và result có một mảng chuỗi chưa
+nhận diện tên. HTTP bên ngoài vẫn là 200. Bản trước đã che cả mã status,
+nên chưa biết đây có phải lỗi được bọc trong một phản hồi HTTP 200 hay không.
+Chưa xác nhận tên mảng chuỗi đó là errors; v10.3 bổ sung nhận diện tên này.
 
-THAY ĐỔI v10.2
-Thêm phần AI generation result shape và AI catalog result shape.
-Chỉ lưu bản tóm tắt cấu trúc đã che dữ liệu của phản hồi mới nhất mỗi endpoint:
-- tên trường thuộc danh sách cố định trong mã;
-- kiểu object/array/null;
-- boolean true/false;
-- một số trạng thái thuộc danh sách cố định;
-- chuỗi/URL/số chỉ ghi kiểu và nhãn hidden, không lưu giá trị.
-Tên trường ngoài danh sách được thay bằng [other], vì key có thể là UID.
-Không lưu ảnh, URL ảnh, token, UID, ID preset, message hoặc prompt.
-Giới hạn 80 dòng, độ sâu 6, duyệt tối đa 3 phần tử mỗi mảng.
-Không gửi dữ liệu này ra mạng; chỉ giữ tối đa hai snapshot đã che trên iPhone.
-Trang chẩn đoán cũng kiểm tra danh sách tên/kiểu trước khi hiển thị snapshot.
+THAY ĐỔI
+- Hiện giá trị số 0..9999 ở các trường status/code/status_code/statusCode
+  thuộc các envelope giao thức: root, result, data, result.data.
+- Không hiện số trong UID, ID, hồ sơ người dùng hay các trường khác.
+- Nhận diện errors/errorMessages/error_messages/validation_errors/
+  validationErrors/non_field_errors; chỉ phân loại thông báo thành nhãn
+  cố định, vẫn không lưu nguyên văn thông báo.
+- Kiểm tra các envelope lồng nhau ngay cả khi status ngoài là 200.
+- Không coi errors=[] là lỗi và không tự coi có result là tạo ảnh thành công.
+- Giữ bộ đếm cũ; các nhãn mới được thêm cuối để không đổi chỉ số.
+- Hai phản hồi AI vẫn giữ nguyên, không sửa status, errors hoặc giả lập ảnh.
 
-Hai phản hồi getFilters/generateFilteredImage vẫn được giữ nguyên.
-Các nhánh khác giữ như v10.1. Giữ toàn bộ bộ đếm và chỉ số sự kiện cũ.
-Đây vẫn là bản chẩn đoán, chưa phải bản đã mở được AI.
-
-CẬP NHẬT VÀ LẤY KẾT QUẢ
-1. Shadowrocket > Config > Modules: cập nhật/thêm:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=10.2
-2. Chọn Use Config / Compile Config. Script URL kết thúc locket-local.js?v=10.2.
-   Giữ hostname api.locketcamera.com và CA đang hoạt động.
-3. Khởi động lại kết nối Shadowrocket, mở lại Locket và thử hiệu ứng một lần
-   để generateFilteredImage chạy như trong lần thử trước.
-4. Trên Safari của chính iPhone:
+CẬP NHẬT
+1. Shadowrocket > Config > Modules, cập nhật/thêm:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=10.3
+2. Use Config / Compile Config. Script URL kết thúc locket-local.js?v=10.3.
+3. Khởi động lại kết nối, mở Locket và thử hiệu ứng một lần.
+4. Safari trên iPhone:
 http://locket-local.test/status
-5. Xác nhận tiêu đề v10.2. Tìm phần:
-   AI generation result shape
-   Gửi ảnh khối này, gồm thời điểm Latest response để biết đó là lần thử mới.
+5. Tiêu đề cần v10.3. Gửi ảnh phần AI generation cùng result shape,
+   đặc biệt dòng $.result.status và các nhãn error nếu xuất hiện.
 
-CÁCH ĐỌC CẤU TRÚC
-$.result.image_url: URL hidden
-  Chỉ cho biết có chuỗi dạng URL ở trường đó; không lưu hay kiểm tra nội dung URL.
-$.result.is_gold: false
-  Là ví dụ minh họa vị trí/giá trị boolean; cần xem phản hồi thực tế của bạn.
-$.result.status: state pending
-  Là ví dụ minh họa trạng thái được phép hiển thị.
-[other] không có nghĩa là lỗi; tên trường đó đã bị che.
-string hidden/number hidden nghĩa là giá trị không được lưu.
-No redacted shape saved yet nghĩa là chưa có snapshot ở bản này hoặc storage
-không đọc được. Snapshot có thể thiếu nhánh do giới hạn kích thước/độ sâu.
-
-CÁC GIỚI HẠN ĐÃ XÁC NHẬN
-V9 đã chèn cấu hình filter nhưng giao diện vẫn khóa.
-V10 đã sửa một phản hồi hồ sơ khớp tài khoản nhưng giao diện vẫn khóa.
-V10.1 đã quan sát HTTP 200/result của generateFilteredImage nhưng chưa đọc
-cấu trúc cụ thể bên trong. Không kết luận máy chủ cấp/từ chối Gold chỉ từ đó.
-Chú thích riêng và quay 30 giây đã được bạn xác nhận ở v7.
-Nếu quyền xử lý AI được xác thực phía máy chủ, sửa JSON cục bộ không tự
-tạo quyền thật trên máy chủ. Chưa xác định được nguyên nhân cuối cùng ở đây.
+ĐỌC KẾT QUẢ
+protocol status 403 chỉ cho biết mã số thực tế trong envelope, chưa tự
+chứng minh lý do từ chối là Gold. Cần đối chiếu nhãn thông báo lỗi.
+error mentions subscription nghĩa là một thông báo lỗi có nhắc Gold/gói
+đăng ký/premium; thông báo nguyên văn đã bị che.
+wrapped error list present nghĩa là tìm được một danh sách lỗi không rỗng.
+wrapped status 2xx / non-2xx là phân nhóm mã, không tự cấp quyền tài khoản.
+Bộ đếm giữ lịch sử; xem thời điểm mới nhất và snapshot mới nhất.
+Tên key ngoài danh sách vẫn là [other]; mọi URL, UID, ID và nội dung ảnh
+vẫn bị che. Một số giá trị state và boolean được giữ để chẩn đoán.
+Không kết luận AI đã hoạt động chỉ từ các bộ đếm.
 
 KIỂM TRA
-62 kiểm tra mô phỏng đã đạt: che cả tên key lạ, che giá trị riêng, giữ booleans,
-giới hạn snapshot, loại dữ liệu store không hợp lệ, giữ chỉ số bộ đếm cũ
-và không sửa hai phản hồi AI. Chưa kiểm chứng v10.2 trên iPhone.
+67 kiểm tra mô phỏng đã đạt, gồm HTTP 200 bọc result.status=403/errors,
+errors rỗng, lỗi lồng nhau, chỉ hiện số ở đúng trường giao thức và giữ bí
+mật dữ liệu riêng. Chưa kiểm chứng v10.3 trên iPhone.
+Đây là bản sửa bộ chẩn đoán, chưa phải bản đã mở được AI.
+Các thay đổi Gold/hồ sơ/filter trước đã được ghi nhận chạy nhưng hiệu ứng
+vẫn khóa trên iPhone của bạn. Chưa tìm được cách khắc phục đã kiểm chứng.
+Nếu máy chủ đòi quyền Gold thật, JSON cục bộ không tự tạo quyền đó.
 
 LINK KHÁC
 JS:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=10.2
-Config độc lập (chỉ dùng khi đang dùng kiểu config này):
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=10.2
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=10.3
+Config độc lập:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=10.3
 
 NGUỒN CÁC NHÁNH CŨ
 LAMDev x duyvinh09:
@@ -76,4 +62,4 @@ https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocke
 https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locketlam.js
 @duyvinh09:
 https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
-Hai endpoint AI và kết quả HTTP/result được đối chiếu từ ảnh bạn cung cấp.
+Hai endpoint AI và cấu trúc result/status được đối chiếu từ ảnh bạn cung cấp.

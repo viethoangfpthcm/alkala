@@ -1,4 +1,4 @@
-/* Shadowrocket request/response hook, v10.2. Runs locally; no network calls.
+/* Shadowrocket request/response hook, v10.3. Runs locally; no network calls.
  * Diagnostic logs contain fixed labels only, never request/response data.
  * Experimental client-side response override, not an App Store subscription.
  * Keep the private CA key on your device. See HUONG-DAN.txt.
@@ -65,8 +65,14 @@
   AI_PROBE_PREFIXES.forEach(function (prefix) {
     AI_PROBE_SIGNALS.forEach(function (signal) { DIAGNOSTIC_EVENTS.push(prefix + " " + signal); });
   });
+  var AI_WRAPPER_SIGNALS = ["wrapped status present", "wrapped status 2xx", "wrapped status non-2xx", "wrapped error list present"];
+  AI_PROBE_PREFIXES.forEach(function (prefix) {
+    AI_WRAPPER_SIGNALS.forEach(function (signal) { DIAGNOSTIC_EVENTS.push(prefix + " " + signal); });
+  });
   var AI_SHAPE_FIELDS = [
     "result", "data", "results", "success", "status", "state", "code", "message", "error", "details",
+    "errors", "errorMessages", "error_messages", "messages", "validation_errors", "validationErrors", "non_field_errors",
+    "reason", "detail", "status_code", "statusCode",
     "is_gold", "isGold", "gold", "Gold", "has_gold", "hasGold", "is_subscribed", "isSubscribed",
     "premium", "isPremium", "is_premium", "requiresGold", "requires_gold", "gold_required",
     "requires_subscription", "requiresSubscription", "is_locked", "isLocked", "locked",
@@ -85,6 +91,19 @@
   var AI_SHAPE_TYPES = ["object", "array", "string hidden", "URL hidden", "number hidden", "true", "false", "null", "unavailable"];
   AI_SAFE_STATES.forEach(function (state) { AI_SHAPE_TYPES.push("state " + state); });
 
+  function protocolStatusPath(path) {
+    var parent = path.slice(0, -1).join(".");
+    return ["$", "$.result", "$.data", "$.result.data"].indexOf(parent) >= 0 &&
+      ["status", "code", "status_code", "statusCode"].indexOf(path[path.length - 1]) >= 0;
+  }
+
+  function protocolNumber(value) {
+    if (typeof value !== "number" && typeof value !== "string") return null;
+    var text = String(value);
+    if (!/^(?:0|[1-9][0-9]{0,3})$/.test(text)) return null;
+    return Number(text);
+  }
+
   function shapeKey(prefix) { return "locket-local.v10.shape." + (prefix === "AI catalog" ? "catalog" : "generation"); }
 
   function saveAiShape(prefix, body) {
@@ -99,6 +118,7 @@
         var field = path[path.length - 1];
         if (typeof value === "string" && ["status", "state", "subscription_status", "subscriptionStatus"].indexOf(field) >= 0 &&
             AI_SAFE_STATES.indexOf(value.toLowerCase()) >= 0) type = "state " + value.toLowerCase();
+        if (protocolStatusPath(path) && protocolNumber(value) !== null) type = "protocol status " + protocolNumber(value);
         var signature = path.join(".") + ":" + type;
         if (!seen[signature]) { rows.push({ path: path, type: type }); seen[signature] = true; }
         if (Array.isArray(value)) {
@@ -123,7 +143,8 @@
           !Array.isArray(value.rows) || value.rows.length > 80 || value.rows.some(function (row) {
             return !isObject(row) || !Array.isArray(row.path) || !row.path.length || row.path.length > 7 ||
               row.path.some(function (key) { return AI_SHAPE_FIELDS.indexOf(key) < 0 && ["$", "[]", "[other]"].indexOf(key) < 0; }) ||
-              AI_SHAPE_TYPES.indexOf(row.type) < 0;
+              (AI_SHAPE_TYPES.indexOf(row.type) < 0 && !(typeof row.type === "string" &&
+                /^protocol status (?:0|[1-9][0-9]{0,3})$/.test(row.type) && protocolStatusPath(row.path)));
           })) return null;
       return value;
     } catch (error) { return null; }
@@ -144,7 +165,7 @@
 
   function diagnostic(label) {
     if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[LL10.2] " + label);
+      console.log("[LL10.3] " + label);
     }
     // One bounded key per fixed event; never store URLs, headers, IDs or bodies.
     try {
@@ -163,9 +184,9 @@
   function diagnosticPage() {
     var storageAvailable = typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function";
     var html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">' +
-      '<title>Locket Local Diagnostic v10.2</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
+      '<title>Locket Local Diagnostic v10.3</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
       'h1{font-size:23px}article{border:1px solid #444;border-radius:10px;padding:12px;margin:10px 0}' +
-      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v10.2</h1>' +
+      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v10.3</h1>' +
       '<p>This page confirms the local status hook ran. It does not prove Gold works.</p>' +
       '<p>Recording target: 30 seconds for both default and gold branches when media is patched.</p>' +
       '<p>Filter status confirms picker configuration only. Image generation still depends on Locket and its preset catalog.</p>' +
@@ -180,7 +201,7 @@
     AI_PROBE_PREFIXES.forEach(function (prefix) {
       html += '<h3>' + prefix + '</h3>';
       var observed = 0;
-      AI_PROBE_SIGNALS.forEach(function (signal) {
+      AI_PROBE_SIGNALS.concat(AI_WRAPPER_SIGNALS).forEach(function (signal) {
         var label = prefix + " " + signal, index = DIAGNOSTIC_EVENTS.indexOf(label);
         if (readDiagnostic(index)) { html += eventCard(label, index); observed++; }
       });
@@ -327,15 +348,48 @@
     catch (error) { saveAiShape(prefix, undefined); record("body not JSON"); return; }
     saveAiShape(prefix, body);
     if (!isObject(body)) { record("JSON unexpected shape"); return; }
-    // Only inspect standard error envelopes; never persist the body or message.
-    var failure = body.error || (isObject(body.result) && body.result.error) || (isObject(body.data) && body.data.error);
-    if (failure) {
+    // Locket can wrap its own status/errors inside an HTTP 200 result.
+    // Inspect only protocol envelopes; never persist any error/message content.
+    var envelopes = [body, body.result, body.data, isObject(body.result) ? body.result.data : null];
+    var failure = null, errorList = false, applicationStatuses = [], messages = [];
+    function collectMessages(value, depth) {
+      if (depth > 3 || messages.length >= 20 || !value) return;
+      if (typeof value === "string") messages.push(value.slice(0, 4096));
+      else if (Array.isArray(value)) value.slice(0, 10).forEach(function (item) { collectMessages(item, depth + 1); });
+      else if (isObject(value)) {
+        if (typeof value.message === "string") collectMessages(value.message, depth + 1);
+        else Object.keys(value).slice(0, 10).forEach(function (key) { collectMessages(value[key], depth + 1); });
+      }
+    }
+    envelopes.forEach(function (envelope) {
+      if (!isObject(envelope)) return;
+      var applicationStatus = protocolNumber(envelope.status);
+      if (applicationStatus !== null && applicationStatuses.indexOf(applicationStatus) < 0) applicationStatuses.push(applicationStatus);
+      if (envelope.error && (!Array.isArray(envelope.error) || envelope.error.length)) {
+        if (!failure) failure = envelope.error;
+        collectMessages(envelope.error, 0);
+      }
+      ["errors", "errorMessages", "error_messages", "validation_errors", "validationErrors", "non_field_errors"].forEach(function (key) {
+        var value = envelope[key];
+        if ((Array.isArray(value) && value.length) || (isObject(value) && Object.keys(value).length) || (typeof value === "string" && value.length)) {
+          errorList = true;
+          collectMessages(value, 0);
+        }
+      });
+    });
+    if (applicationStatuses.length) {
+      record("wrapped status present");
+      if (applicationStatuses.some(function (status) { return status >= 200 && status < 300; })) record("wrapped status 2xx");
+      if (applicationStatuses.some(function (status) { return status >= 100 && status < 600 && (status < 200 || status >= 300); })) record("wrapped status non-2xx");
+    }
+    if (errorList) record("wrapped error list present");
+    if (failure || errorList || applicationStatuses.some(function (status) { return status >= 400 && status < 600; })) {
       record("error present");
       var errorCode = isObject(failure) ? failure.status || failure.code : "";
       var normalized = typeof errorCode === "string" ? errorCode.toLowerCase().replace(/[_-]/g, " ") : "";
       var recognized = ["unauthenticated", "permission denied", "failed precondition", "resource exhausted", "invalid argument", "not found", "internal", "unavailable"];
       record("error " + (recognized.indexOf(normalized) >= 0 ? normalized : "unknown"));
-      var message = typeof failure === "string" ? failure : typeof failure.message === "string" ? failure.message : "";
+      var message = messages.join("\n");
       if (/\bgold\b|subscription|premium|subscribe|đăng ký|trả phí/i.test(message)) record("error mentions subscription");
       if (/preset|\bfilter\b|hiệu ứng/i.test(message)) record("error mentions preset");
     } else if (Object.prototype.hasOwnProperty.call(body, "result") || Object.prototype.hasOwnProperty.call(body, "data")) {
