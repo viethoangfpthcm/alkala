@@ -1,4 +1,4 @@
-/* Shadowrocket request/response hook, v8. Runs locally; no network calls.
+/* Shadowrocket request/response hook, v9. Runs locally; no network calls.
  * Diagnostic logs contain fixed labels only, never request/response data.
  * Experimental client-side response override, not an App Store subscription.
  * Keep the private CA key on your device. See HUONG-DAN.txt.
@@ -33,7 +33,7 @@
     ["no_plot", "Không có nội dung, chỉ có tôi", "🪄", "#5E2587", "#8738A6"],
     ["side_quest", "Nhiệm vụ phụ: làm bạn bật cười", "🎮", "#174C56", "#24747D"]
   ];
-  var DIAGNOSTIC_PREFIX = "locket-local.v8.event.";
+  var DIAGNOSTIC_PREFIX = "locket-local.v9.event.";
   var DIAGNOSTIC_EVENTS = [
     "hook request", "hook response", "revenuecat request ready",
     "revenuecat patched", "media patched", "revenuecat skipped identity",
@@ -45,7 +45,7 @@
     "media invalid root", "media missing entries", "media invalid entries",
     "media invalid recording", "media response without full update",
     "captions patched", "captions skipped schema", "widget gates patched",
-    "filters patched", "filters skipped schema"
+    "filters patched", "filters skipped schema", "filter theme gate patched"
   ];
 
   function readDiagnostic(index) {
@@ -63,7 +63,7 @@
 
   function diagnostic(label) {
     if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[LL8] " + label);
+      console.log("[LL9] " + label);
     }
     // One bounded key per fixed event; never store URLs, headers, IDs or bodies.
     try {
@@ -82,9 +82,9 @@
   function diagnosticPage() {
     var storageAvailable = typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function";
     var html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">' +
-      '<title>Locket Local Diagnostic v8</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
+      '<title>Locket Local Diagnostic v9</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
       'h1{font-size:23px}article{border:1px solid #444;border-radius:10px;padding:12px;margin:10px 0}' +
-      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v8</h1>' +
+      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v9</h1>' +
       '<p>This page confirms the local status hook ran. It does not prove Gold works.</p>' +
       '<p>Recording target: 30 seconds for both default and gold branches when media is patched.</p>' +
       '<p>Filter status confirms picker configuration only. Image generation still depends on Locket and its preset catalog.</p>' +
@@ -95,7 +95,7 @@
       return '<article>' + label + '<br><b>' + (value ? 'OBSERVED ' + value.count : 'NOT OBSERVED') + '</b>' +
         (value ? '<br><small>Last seen (UTC): ' + value.last + '</small>' : '') + '</article>';
     }
-    ["revenuecat patched", "media request cache cleared", "media patched", "captions patched", "widget gates patched", "filters patched", "filters skipped schema"].forEach(function (label) {
+    ["revenuecat patched", "media request cache cleared", "media patched", "captions patched", "widget gates patched", "filters patched", "filter theme gate patched", "filters skipped schema"].forEach(function (label) {
       html += eventCard(label, DIAGNOSTIC_EVENTS.indexOf(label));
     });
     html += '<h2>Media response details</h2>';
@@ -241,6 +241,7 @@
     try {
       var config = configObject(entries, "camera_filter_config");
       var gates = configObject(entries, "feature_gates");
+      var upsell = configObject(entries, "upsell_features");
       var groupKeys = ["sheet_filters", "filter_groups"];
       // Validate both layouts before changing anything; preserve unfamiliar data.
       groupKeys.forEach(function (key) {
@@ -271,11 +272,18 @@
       merged.allows_custom_filters = true;
       merged.show_filter_button = true;
       merged.sheet_enabled = true;
-      // Do not open the picker automatically or replace server preset definitions.
+      // Match the original module's picker presentation and theme feature flags.
+      merged.open_sheet_immediately = true;
       gates.camera_filter_sheet = "enabled";
+      gates.camera_theme = "enabled";
+      upsell.camera_theme = true;
       entries.camera_filter_config = JSON.stringify(merged);
       entries.feature_gates = JSON.stringify(gates);
+      entries.upsell_features = JSON.stringify(upsell);
+      // This cache controls preset fetching, not Firebase's minimumFetchInterval.
+      entries.camera_filter_fetch_cache_max_age_seconds = "0";
       diagnostic("filters patched");
+      diagnostic("filter theme gate patched");
     } catch (error) {
       diagnostic("filters skipped schema");
     }
