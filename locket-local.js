@@ -1,4 +1,4 @@
-/* Shadowrocket request/response hook, v9. Runs locally; no network calls.
+/* Shadowrocket request/response hook, v10. Runs locally; no network calls.
  * Diagnostic logs contain fixed labels only, never request/response data.
  * Experimental client-side response override, not an App Store subscription.
  * Keep the private CA key on your device. See HUONG-DAN.txt.
@@ -33,7 +33,7 @@
     ["no_plot", "Không có nội dung, chỉ có tôi", "🪄", "#5E2587", "#8738A6"],
     ["side_quest", "Nhiệm vụ phụ: làm bạn bật cười", "🎮", "#174C56", "#24747D"]
   ];
-  var DIAGNOSTIC_PREFIX = "locket-local.v9.event.";
+  var DIAGNOSTIC_PREFIX = "locket-local.v10.event.";
   var DIAGNOSTIC_EVENTS = [
     "hook request", "hook response", "revenuecat request ready",
     "revenuecat patched", "media patched", "revenuecat skipped identity",
@@ -45,7 +45,10 @@
     "media invalid root", "media missing entries", "media invalid entries",
     "media invalid recording", "media response without full update",
     "captions patched", "captions skipped schema", "widget gates patched",
-    "filters patched", "filters skipped schema", "filter theme gate patched"
+    "filters patched", "filters skipped schema", "filter theme gate patched",
+    "account hook response", "account profile gold patched",
+    "account profile skipped identity", "account profile skipped schema",
+    "account profile skipped status or body"
   ];
 
   function readDiagnostic(index) {
@@ -63,7 +66,7 @@
 
   function diagnostic(label) {
     if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[LL9] " + label);
+      console.log("[LL10] " + label);
     }
     // One bounded key per fixed event; never store URLs, headers, IDs or bodies.
     try {
@@ -82,9 +85,9 @@
   function diagnosticPage() {
     var storageAvailable = typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function";
     var html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">' +
-      '<title>Locket Local Diagnostic v9</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
+      '<title>Locket Local Diagnostic v10</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
       'h1{font-size:23px}article{border:1px solid #444;border-radius:10px;padding:12px;margin:10px 0}' +
-      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v9</h1>' +
+      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v10</h1>' +
       '<p>This page confirms the local status hook ran. It does not prove Gold works.</p>' +
       '<p>Recording target: 30 seconds for both default and gold branches when media is patched.</p>' +
       '<p>Filter status confirms picker configuration only. Image generation still depends on Locket and its preset catalog.</p>' +
@@ -95,7 +98,7 @@
       return '<article>' + label + '<br><b>' + (value ? 'OBSERVED ' + value.count : 'NOT OBSERVED') + '</b>' +
         (value ? '<br><small>Last seen (UTC): ' + value.last + '</small>' : '') + '</article>';
     }
-    ["revenuecat patched", "media request cache cleared", "media patched", "captions patched", "widget gates patched", "filters patched", "filter theme gate patched", "filters skipped schema"].forEach(function (label) {
+    ["revenuecat patched", "account hook response", "account profile gold patched", "account profile skipped identity", "account profile skipped schema", "media request cache cleared", "media patched", "captions patched", "widget gates patched", "filters patched", "filter theme gate patched", "filters skipped schema"].forEach(function (label) {
       html += eventCard(label, DIAGNOSTIC_EVENTS.indexOf(label));
     });
     html += '<h2>Media response details</h2>';
@@ -142,6 +145,61 @@
     var bundle = getHeader(headers, "X-Client-Bundle-ID").toLowerCase();
     if (bundle) return bundle === "com.locket.locket";
     return hasLocketAgent(headers);
+  }
+
+  function accountSubject(headers) {
+    // Decode only to scope a local response edit. This does not verify a JWT or
+    // authorize any server operation. Never persist or log the token/subject.
+    try {
+      var bearer = getHeader(headers, "Authorization").match(/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i);
+      if (!bearer) return "";
+      var encoded = bearer[1].split(".")[1];
+      if (encoded.length > 16384 || encoded.length % 4 === 1) return "";
+      var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+      var bits = 0, value = 0, escaped = "";
+      for (var i = 0; i < encoded.length; i++) {
+        value = (value << 6) | alphabet.indexOf(encoded.charAt(i));
+        bits += 6;
+        if (bits >= 8) {
+          bits -= 8;
+          escaped += "%" + ("0" + ((value >> bits) & 255).toString(16)).slice(-2);
+        }
+      }
+      var claims = JSON.parse(decodeURIComponent(escaped));
+      if (!isObject(claims) || claims.aud !== "locket-4252a" ||
+          claims.iss !== "https://securetoken.google.com/locket-4252a" ||
+          typeof claims.sub !== "string" || !claims.sub.length || claims.sub.length > 128) return "";
+      return claims.sub;
+    } catch (error) { return ""; }
+  }
+
+  function accountProfile(body, subject) {
+    if (!isObject(body) || body.error) return false;
+    var targets = [], pending = [{ value: body, depth: 0 }], count = 0;
+    while (pending.length) {
+      var item = pending.pop(), object = item.value;
+      if (++count > 4096 || item.depth > 24) return false;
+      if (!object || typeof object !== "object") continue;
+      // An explicit conflicting UID wins; do not edit friends or other users.
+      var hasUid = Object.prototype.hasOwnProperty.call(object, "uid");
+      var hasUserUid = Object.prototype.hasOwnProperty.call(object, "user_uid");
+      var own = (hasUid || hasUserUid) && (!hasUid || object.uid === subject) &&
+        (!hasUserUid || object.user_uid === subject);
+      if (!Array.isArray(object) && own && ["is_gold", "badge", "badge_tier", "username", "first_name", "phone_number"].some(function (key) {
+        return Object.prototype.hasOwnProperty.call(object, key);
+      })) targets.push(object);
+      Object.keys(object).forEach(function (key) {
+        if (object[key] && typeof object[key] === "object") pending.push({ value: object[key], depth: item.depth + 1 });
+      });
+    }
+    // Finish validation before changing any object, including deeply nested data.
+    targets.forEach(function (profile) {
+      profile.is_gold = true;
+      profile.badge = "locket_gold";
+      profile.badge_tier = "gold";
+      profile.show_badge = true;
+    });
+    return targets.length > 0;
   }
 
   function hasLocketProduct(subscriber) {
@@ -362,7 +420,20 @@
       return;
     }
     diagnostic(response ? "hook response" : "hook request");
-    if (request && /^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/[^#]+$/.test(request.url || "")) {
+    if (request && /^https:\/\/api\.locketcamera\.com\/[^#]+$/.test(request.url || "")) {
+      if (response) {
+        diagnostic("account hook response");
+        var subject = accountSubject(request.headers);
+        if (!subject) diagnostic("account profile skipped identity");
+        else if (successful(response) && typeof response.body === "string") {
+          var accountBody = JSON.parse(response.body);
+          if (accountProfile(accountBody, subject)) {
+            result = { body: JSON.stringify(accountBody) };
+            diagnostic("account profile gold patched");
+          } else diagnostic("account profile skipped schema");
+        } else diagnostic("account profile skipped status or body");
+      }
+    } else if (request && /^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/[^#]+$/.test(request.url || "")) {
       if (!response) {
         var mediaHeaders = {};
         Object.keys(request.headers || {}).forEach(function (key) {
@@ -421,13 +492,16 @@
               period_type: "normal",
               store: "app_store",
               ownership_type: "PURCHASED",
-              is_sandbox: true
+              is_sandbox: false
             };
             subscriber.entitlements.Gold = {
               product_identifier: product,
               purchase_date: purchased,
+              original_purchase_date: purchased,
               expires_date: expires,
-              grace_period_expires_date: null
+              grace_period_expires_date: null,
+              ownership_type: "PURCHASED",
+              store: "app_store"
             };
             result = { body: JSON.stringify(body) };
             diagnostic("revenuecat patched");

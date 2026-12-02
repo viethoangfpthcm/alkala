@@ -1,82 +1,92 @@
-LOCKET LOCAL DIAGNOSTIC v9 — bản sửa cần kiểm chứng trên iPhone
+LOCKET LOCAL DIAGNOSTIC v10 — đồng bộ trạng thái hồ sơ phía máy khách
 
-THAY ĐỔI SO VỚI v8
-Đối chiếu module gốc cho thấy v8 chưa xử lý hai giá trị camera_theme:
-- feature_gates.camera_theme = "enabled"
-- upsell_features.camera_theme = true
-V9 bổ sung hai giá trị này, giữ camera_filter_sheet = "enabled".
-Đồng thời đặt camera_filter_config.open_sheet_immediately = true theo module
-gốc và camera_filter_fetch_cache_max_age_seconds = "0" theo nguồn @duyvinh09.
-Tham số cache này thuộc phần tải preset; không thay lịch fetch Firebase.
+BẰNG CHỨNG TỪ IPHONE
+Ảnh v9 cho thấy media patched, filters patched và filter theme gate patched
+đều OBSERVED, nhưng hiệu ứng vẫn khóa Gold kể cả sau khi đóng/mở lại app.
+Vì vậy bản v9 chưa giải quyết được vấn đề; không tiếp tục quy lỗi cho cache.
 
-Đây là các điểm thiếu xác định được trong mã, chưa phải bằng chứng rằng
-chúng là toàn bộ nguyên nhân màn hình khóa hiệu ứng trên iPhone.
-Việc mở và tạo ảnh AI phải kiểm chứng bằng thao tác thật trong Locket.
+THAY ĐỔI v10
+Module gốc có thêm hook hồ sơ tại api.locketcamera.com mà bản riêng còn thiếu.
+V10 thêm http-response hook cho đúng host này. Chỉ khi:
+- yêu cầu có Bearer token với claims Firebase của dự án locket-4252a;
+- phản hồi HTTP thành công, JSON đúng cấu trúc;
+- đối tượng hồ sơ có uid/user_uid khớp sub trong token;
+thì cập nhật bốn trường phía máy khách:
+is_gold=true, badge="locket_gold", badge_tier="gold", show_badge=true.
+Giữ các hồ sơ bạn bè, dữ liệu khác và toàn bộ yêu cầu gửi lên máy chủ.
 
-GIỮ TỪ CÁC BẢN TRƯỚC
-- Hai nhóm tham chiếu 12 preset có sẵn: AI · Dễ thương và AI · Đổi diện mạo.
-- Giữ các nhóm, preset và remote_filters hiện có từ phản hồi cấu hình.
-- 16 chú thích riêng từ v7.
-- Mục tiêu video 30 giây, cả camera_video_recording.default/gold = 30000 ms.
-Bạn đã xác nhận chú thích riêng và quay 30 giây hoạt động ở v7.
-Các phần thêm ở v9 chưa được kiểm chứng trực tiếp trên iPhone.
+Việc đọc claims chỉ dùng để giới hạn đối tượng sửa, không xác minh chữ ký
+JWT hoặc tạo quyền truy cập máy chủ. Token và UID chỉ dùng trong lần chạy,
+không ghi nhật ký, không lưu persistentStore và không gửi sang dịch vụ khác.
+Không giả lập thành công cho changeProfileInfo hoặc chặn thao tác cập nhật.
+V10 chỉ sửa phản hồi mà app đang nhận.
+
+Đối chiếu thêm RevenueCat: is_sandbox=false, bổ sung original_purchase_date,
+store và ownership_type trong entitlement Gold theo cấu trúc module gốc.
+Không tạo transaction ID, giá thanh toán hay gói đăng ký App Store thực.
+
+MỤC TIÊU KIỂM CHỨNG
+Đây là bản sửa trạng thái Gold trong hồ sơ phía ứng dụng, chưa phải kết quả
+xác nhận dùng được AI. Nếu máy chủ tạo ảnh không chấp nhận quyền của tài
+khoản, sửa phản hồi cục bộ không tự tạo quyền đó.
 
 CẬP NHẬT
-1. Trong Shadowrocket > Config > Modules, cập nhật/thêm:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=9
-2. Chỉ bật một module Locket. Tên cần thấy: Locket Local Diagnostic v9.
-   Chọn Use Config / Compile Config. Script URL kết thúc locket-local.js?v=9.
-3. Giữ DNS Tự động và HTTPS Decryption/CA đang hoạt động.
-4. Đóng/mở Locket với Shadowrocket bật để app có cơ hội tải cấu hình.
-   Module chỉ áp dụng bản sửa khi bắt được phản hồi Firebase UPDATE đầy đủ.
+1. Shadowrocket > Config > Modules: cập nhật/thêm:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=10
+2. Chỉ bật một module Locket. Tên: Locket Local Diagnostic v10.
+   Chọn Use Config / Compile Config.
+   Các Script URL cần kết thúc bằng locket-local.js?v=10.
+3. Bản này thêm api.locketcamera.com vào hostname của HTTPS Decryption.
+   Kiểm tra host này có trong cấu hình đã compile. Dùng CA đang tin cậy.
+4. Tắt/bật Shadowrocket, đóng hẳn rồi mở lại Locket, mở hồ sơ tài khoản
+   của chính bạn, sau đó thử phần hiệu ứng.
 
-XÁC NHẬN BẢN SỬA ĐÃ ĐƯỢC CHÈN
-Trên Safari của chính iPhone:
+CHẨN ĐOÁN MỚI — KHÔNG CẦN ĐỢI FIREBASE ĐỂ CHẠY HOOK HỒ SƠ
+Safari trên iPhone:
 http://locket-local.test/status
-Tiêu đề cần ghi v9. Kiểm tra:
-- media request cache cleared: hook yêu cầu Firebase đã chạy.
-- media patched: đã sửa phản hồi cấu hình UPDATE.
-- filters patched: đã cập nhật cấu hình bộ chọn.
-- filter theme gate patched: đã áp dụng hai giá trị camera_theme kể trên.
-- filters skipped schema: cấu trúc filter khác dự kiến, phần filter giữ nguyên.
+- Tiêu đề cần ghi v10.
+- account hook response: bắt được phản hồi từ đúng host Locket.
+- account profile gold patched: sửa được hồ sơ khớp tài khoản hiện tại.
+- account profile skipped identity: chưa nhận diện được token theo quy tắc trên.
+- account profile skipped schema: chưa tìm được hồ sơ khớp có cấu trúc phù hợp.
+- revenuecat patched: nhánh RevenueCat đã áp dụng.
+Các mục Firebase/filter trước đây vẫn giữ lại, bộ đếm tách theo phiên bản.
+OBSERVED chỉ xác nhận nhánh script chạy, không xác nhận máy chủ cấp quyền AI.
 
-Nếu các mục media/filters vẫn NOT OBSERVED như ảnh v8 của bạn, chưa ghi nhận
-lần áp dụng cấu hình v9 nào. Tiêu đề v9 chỉ xác nhận status hook đúng phiên bản.
-Chú thích/video đang dùng có thể đến từ cấu hình đã lưu của bản trước.
-Firebase mặc định có minimumFetchInterval 12 giờ; Locket có thể đặt khác.
-Mở lại app không bảo đảm gửi yêu cầu fetch ngay. Không cam kết chờ 12 giờ
-là đủ để mở được AI. Kênh realtime khác endpoint fetch.
-Không tạo UPDATE thiếu dữ liệu từ NO_CHANGE.
+Sau khi account profile gold patched đã OBSERVED, đóng/mở lại Locket rồi
+thử một preset. Nếu vẫn khóa, gửi ảnh trạng thái và màn hình khóa.
+Nếu preset chọn được nhưng tạo ảnh lỗi, gửi đúng dòng thông báo lỗi.
+Nếu account hook response NOT OBSERVED, kiểm tra hostname nói trên và
+vào Data tìm api.locketcamera.com để biết app có gọi host đó không.
+Không gửi Authorization/token, UID, CA private key hoặc toàn bộ body.
 
-KHI ĐÃ CÓ OBSERVED
-Đóng/mở Locket, mở bộ chọn hiệu ứng và thử tạo một ảnh bằng preset.
-- Nếu vẫn hiện khóa Gold: gửi ảnh màn hình khóa và các bộ đếm v9 ở trên.
-- Nếu chọn được preset nhưng tạo ảnh lỗi: gửi đúng thông báo lỗi.
-Không gửi token, header xác thực, CA private key hoặc toàn bộ body yêu cầu.
-Bộ đếm chỉ chứng minh script đã sửa phản hồi; không chứng minh app kích hoạt
-cấu hình hay máy chủ đã chấp nhận tác vụ AI. Nếu máy chủ từ chối quyền,
-cấu hình phía máy khách không tự tạo quyền xử lý ảnh phía máy chủ.
+CÁC PHẦN GIỮ LẠI
+16 chú thích riêng, các nhóm filter khác và định nghĩa remote_filters.
+Thời lượng camera_video_recording.default/gold = 30000 ms.
+Bạn đã xác nhận chú thích và quay 30 giây hoạt động ở v7.
+V9 đã xác nhận chèn cấu hình filter, nhưng hiệu ứng vẫn bị khóa.
+Không khẳng định v10 mở được hoặc tạo được ảnh AI trước khi thử thật.
 
-KIỂM TRA VÀ PHẠM VI
-45 kiểm tra mô phỏng đã đạt, gồm fixture camera_theme chưa mở ở cả hai
-nhóm cấu hình, giữ các giá trị khác, không nhân đôi preset, bỏ qua schema lỗi,
-và giữ chú thích cùng thời lượng 30000 ms. Chưa thử trực tiếp v9 trên iPhone.
-Không thêm tên miền giải mã HTTPS hay dịch vụ AI mới.
-JS không tự gửi yêu cầu mạng. Chẩn đoán chỉ lưu nhãn, bộ đếm và thời điểm
-trên thiết bị. Các sửa đổi không tạo gói đăng ký App Store.
+KIỂM TRA
+52 kiểm tra mô phỏng đã đạt. Kiểm tra thêm việc chỉ sửa đúng hồ sơ hiện tại,
+giữ hồ sơ bạn bè và yêu cầu gốc, bỏ qua token/schema/HTTP lỗi, không lưu dữ
+liệu riêng trong chẩn đoán, giữ chú thích và thời lượng.
+Chưa kiểm chứng trực tiếp v10 trên iPhone.
+JS không tự gửi yêu cầu mạng, không nhúng API key hay dịch vụ AI mới.
 
 LINK KHÁC
 JS:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=9
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=10
 Config độc lập (chỉ dùng khi đang dùng kiểu config này):
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=9
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=10
 
 NGUỒN ĐỐI CHIẾU
-Module gốc — camera_theme ở feature_gates / upsell_features và
-camera_filter_config.open_sheet_immediately:
+Module và hook hồ sơ của LAMDev x duyvinh09:
+https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam.sgmodule
+https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locket_profile.js
+Cấu trúc RevenueCat:
+https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locketlam.js
+Camera/media:
 https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locket_remote.js
-@duyvinh09 — filter config, cache preset, nhóm và ID preset:
+@duyvinh09 — nhóm/ID preset, filter config và chú thích:
 https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
-Firebase — fetch interval và realtime:
-https://firebase.google.com/docs/remote-config/ios/get-started#throttling
-https://firebase.google.com/docs/remote-config/ios/real-time
