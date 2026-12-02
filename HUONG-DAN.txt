@@ -1,0 +1,54 @@
+LOCKET LOCAL MEDIA v2 — CÀI BẰNG URL
+
+Repo: https://github.com/viethoangfpthcm/alkala
+
+CHỌN MỘT CÁCH CÀI
+A. Module, giữ cấu hình mạng đang dùng:
+Trong Shadowrocket > Config > Modules > dấu +, dán URL:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.sgmodule
+Tải và bật module. Tắt module Locket cũ để tránh hai script sửa cùng phản hồi.
+
+B. Cấu hình độc lập:
+Trong Shadowrocket > Config > dấu +, dán URL:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf
+Tải rồi chọn Use Config. Cấu hình này dùng FINAL,DIRECT.
+
+SCRIPT
+Cả ba hook dùng chung file:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js
+
+Sau khi nhập, chọn Use Config / Compile Config. Vào phần Script URL của
+cấu hình, tải lại URL nếu cần và kiểm tra tải thành công. Một URL dùng chung
+cho ba hook có thể chỉ hiện một tài nguyên tải về.
+
+HTTPS VÀ DNS
+Chuyển DNS iPhone về Tự động trong lúc thử module. Hồ sơ DNS riêng có thể
+chặn kết nối RevenueCat trước khi Shadowrocket xử lý.
+Bật HTTPS Decryption cho cấu hình đang dùng. Cài và tin cậy CA do chính
+Shadowrocket trên iPhone tạo, hoặc dùng lại CA trên máy đã cài trước đó.
+Các hostname giải mã:
+api.revenuecat.com
+api.rc-backup.com
+firebaseremoteconfig.googleapis.com
+
+Chọn Global Routing = Config, bật kết nối Shadowrocket, đóng/mở lại Locket.
+Thử gửi một ảnh từ thư viện, quay 30 giây rồi gửi và xem lại video.
+Giữ Shadowrocket bật: bạn đã xác nhận bộ gốc cũng cần nó để chạy hai tính năng.
+
+TỰ SỬA
+Đổi VIDEO_SECONDS trong locket-local.js nếu muốn thử thời lượng khác.
+Sau khi sửa trên GitHub, cập nhật Script URL và biên dịch lại cấu hình.
+URL trỏ nhánh main nên thay đổi file trên main có thể thay đổi mã được tải.
+
+GIỚI HẠN
+18 kiểm tra mô phỏng đã đạt cho JS v2. Chưa kiểm thử trực tiếp trên iPhone;
+không cam kết mọi tính năng hay việc gửi nội dung được máy chủ chấp nhận.
+DNS chỉ chặn phân giải; không tự chạy các script này.
+Các hostname dùng chung cho nhiều app. Logic Firebase chỉ sửa URL thuộc
+dự án locket-4252a; phạm vi giải mã hostname rộng hơn phạm vi sửa nội dung.
+
+NGUỒN
+Tên trường Remote Config đối chiếu với @duyvinh09:
+https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
+Module trong bài bạn đã thử:
+https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam.sgmodule
