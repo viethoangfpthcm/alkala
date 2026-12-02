@@ -1,92 +1,75 @@
-LOCKET LOCAL DIAGNOSTIC v10 — đồng bộ trạng thái hồ sơ phía máy khách
+LOCKET LOCAL DIAGNOSTIC v10.1 — chẩn đoán endpoint AI
 
-BẰNG CHỨNG TỪ IPHONE
-Ảnh v9 cho thấy media patched, filters patched và filter theme gate patched
-đều OBSERVED, nhưng hiệu ứng vẫn khóa Gold kể cả sau khi đóng/mở lại app.
-Vì vậy bản v9 chưa giải quyết được vấn đề; không tiếp tục quy lỗi cho cache.
+KẾT QUẢ ĐÃ CÓ
+V10 đã ghi nhận sửa hồ sơ khớp tài khoản và cấu hình filter nhưng hiệu ứng
+vẫn khóa Gold. Các bản sửa trước chưa mở được AI.
+Ảnh Data mới xác nhận app gọi đúng hai endpoint:
+https://api.locketcamera.com/getFilters
+https://api.locketcamera.com/generateFilteredImage
 
-THAY ĐỔI v10
-Module gốc có thêm hook hồ sơ tại api.locketcamera.com mà bản riêng còn thiếu.
-V10 thêm http-response hook cho đúng host này. Chỉ khi:
-- yêu cầu có Bearer token với claims Firebase của dự án locket-4252a;
-- phản hồi HTTP thành công, JSON đúng cấu trúc;
-- đối tượng hồ sơ có uid/user_uid khớp sub trong token;
-thì cập nhật bốn trường phía máy khách:
-is_gold=true, badge="locket_gold", badge_tier="gold", show_badge=true.
-Giữ các hồ sơ bạn bè, dữ liệu khác và toàn bộ yêu cầu gửi lên máy chủ.
+MỤC ĐÍCH v10.1
+Bổ sung quan sát hai endpoint đó, đọc mã HTTP và phân loại lỗi chuẩn từ
+error / result.error / data.error. Chỉ lưu các nhãn cố định:
+HTTP 200/400/401/403/404/409/429/500/502/503, trạng thái lỗi chuẩn,
+hoặc nhãn cho biết thông báo lỗi có nhắc subscription/preset.
+Không lưu body, ảnh, URL ảnh, nội dung thông báo lỗi, prompt, token hoặc UID.
+Không tự gửi/replay yêu cầu mạng.
+Hai phản hồi getFilters/generateFilteredImage được để nguyên, kể cả lỗi
+và trạng thái quyền. V10.1 không giả lập tạo ảnh thành công hoặc sửa lời từ chối.
 
-Việc đọc claims chỉ dùng để giới hạn đối tượng sửa, không xác minh chữ ký
-JWT hoặc tạo quyền truy cập máy chủ. Token và UID chỉ dùng trong lần chạy,
-không ghi nhật ký, không lưu persistentStore và không gửi sang dịch vụ khác.
-Không giả lập thành công cho changeProfileInfo hoặc chặn thao tác cập nhật.
-V10 chỉ sửa phản hồi mà app đang nhận.
+Các nhánh cấu hình, hồ sơ ngoài hai endpoint này, chú thích và video vẫn
+giữ như v10. Bộ đếm v10 được giữ lại vì dùng cùng prefix và giữ chỉ số cũ.
+Các nhãn AI mới được thêm cuối danh sách.
+Đây là bản chẩn đoán, chưa phải bản đã xác nhận mở được AI.
 
-Đối chiếu thêm RevenueCat: is_sandbox=false, bổ sung original_purchase_date,
-store và ownership_type trong entitlement Gold theo cấu trúc module gốc.
-Không tạo transaction ID, giá thanh toán hay gói đăng ký App Store thực.
-
-MỤC TIÊU KIỂM CHỨNG
-Đây là bản sửa trạng thái Gold trong hồ sơ phía ứng dụng, chưa phải kết quả
-xác nhận dùng được AI. Nếu máy chủ tạo ảnh không chấp nhận quyền của tài
-khoản, sửa phản hồi cục bộ không tự tạo quyền đó.
-
-CẬP NHẬT
+CẬP NHẬT VÀ THỬ
 1. Shadowrocket > Config > Modules: cập nhật/thêm:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=10
-2. Chỉ bật một module Locket. Tên: Locket Local Diagnostic v10.
-   Chọn Use Config / Compile Config.
-   Các Script URL cần kết thúc bằng locket-local.js?v=10.
-3. Bản này thêm api.locketcamera.com vào hostname của HTTPS Decryption.
-   Kiểm tra host này có trong cấu hình đã compile. Dùng CA đang tin cậy.
-4. Tắt/bật Shadowrocket, đóng hẳn rồi mở lại Locket, mở hồ sơ tài khoản
-   của chính bạn, sau đó thử phần hiệu ứng.
-
-CHẨN ĐOÁN MỚI — KHÔNG CẦN ĐỢI FIREBASE ĐỂ CHẠY HOOK HỒ SƠ
-Safari trên iPhone:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=10.1
+2. Chọn Use Config / Compile Config. Tên cần ghi v10.1.
+   Các Script URL cần kết thúc bằng locket-local.js?v=10.1.
+   Giữ hostname api.locketcamera.com trong HTTPS Decryption và CA đang dùng.
+3. Khởi động lại kết nối Shadowrocket, mở lại Locket rồi thử một hiệu ứng
+   để app gửi getFilters/generateFilteredImage như trong ảnh Data đã có.
+4. Safari trên iPhone:
 http://locket-local.test/status
-- Tiêu đề cần ghi v10.
-- account hook response: bắt được phản hồi từ đúng host Locket.
-- account profile gold patched: sửa được hồ sơ khớp tài khoản hiện tại.
-- account profile skipped identity: chưa nhận diện được token theo quy tắc trên.
-- account profile skipped schema: chưa tìm được hồ sơ khớp có cấu trúc phù hợp.
-- revenuecat patched: nhánh RevenueCat đã áp dụng.
-Các mục Firebase/filter trước đây vẫn giữ lại, bộ đếm tách theo phiên bản.
-OBSERVED chỉ xác nhận nhánh script chạy, không xác nhận máy chủ cấp quyền AI.
+5. Tiêu đề cần ghi v10.1. Gửi ảnh hai phần ngay đầu trang:
+   AI catalog
+   AI generation
+Các phần này chỉ hiện nhãn đã quan sát, kèm bộ đếm/thời gian.
+Configuration and account counters chứa các bộ đếm cũ.
 
-Sau khi account profile gold patched đã OBSERVED, đóng/mở lại Locket rồi
-thử một preset. Nếu vẫn khóa, gửi ảnh trạng thái và màn hình khóa.
-Nếu preset chọn được nhưng tạo ảnh lỗi, gửi đúng dòng thông báo lỗi.
-Nếu account hook response NOT OBSERVED, kiểm tra hostname nói trên và
-vào Data tìm api.locketcamera.com để biết app có gọi host đó không.
-Không gửi Authorization/token, UID, CA private key hoặc toàn bộ body.
-
-CÁC PHẦN GIỮ LẠI
-16 chú thích riêng, các nhóm filter khác và định nghĩa remote_filters.
-Thời lượng camera_video_recording.default/gold = 30000 ms.
-Bạn đã xác nhận chú thích và quay 30 giây hoạt động ở v7.
-V9 đã xác nhận chèn cấu hình filter, nhưng hiệu ứng vẫn bị khóa.
-Không khẳng định v10 mở được hoặc tạo được ảnh AI trước khi thử thật.
+ĐỌC KẾT QUẢ
+- response observed: bắt được phản hồi đúng endpoint.
+- HTTP ...: mã HTTP thực tế; HTTP unavailable không bị coi thành 200.
+- error present: có error trong một trong các envelope nêu trên.
+- error permission denied / unauthenticated / invalid argument ...:
+  mã lỗi chuẩn đã được nhận diện. Mã không nằm trong danh sách là unknown.
+- error mentions subscription/preset: thông báo lỗi có nhắc đến các từ đó.
+  Đây là phân loại chữ trong thông báo, chưa tự chứng minh toàn bộ nguyên nhân.
+- result present: có trường result/data và không có error đã nhận diện;
+  không khẳng định tạo ảnh thành công hay máy chủ đã cấp quyền Gold.
+- body not JSON / body missing: chưa đọc được body JSON.
+HTTP 403 riêng lẻ chưa đủ kết luận lỗi Gold; cần xem các nhãn lỗi đi cùng.
+Chưa có response observed thì chưa có dữ liệu endpoint đó trong bản probe.
+Nếu máy chủ yêu cầu một quyền tài khoản thật, sửa JSON phía máy khách không
+tự cấp quyền xử lý AI phía máy chủ.
 
 KIỂM TRA
-52 kiểm tra mô phỏng đã đạt. Kiểm tra thêm việc chỉ sửa đúng hồ sơ hiện tại,
-giữ hồ sơ bạn bè và yêu cầu gốc, bỏ qua token/schema/HTTP lỗi, không lưu dữ
-liệu riêng trong chẩn đoán, giữ chú thích và thời lượng.
-Chưa kiểm chứng trực tiếp v10 trên iPhone.
-JS không tự gửi yêu cầu mạng, không nhúng API key hay dịch vụ AI mới.
+57 kiểm tra mô phỏng đã đạt, gồm 403, lỗi callable trả HTTP 200, preset sai,
+body lỗi, không sửa hai phản hồi AI, không lưu dữ liệu riêng và giữ bộ đếm v10.
+Chưa kiểm chứng trực tiếp trên iPhone.
 
 LINK KHÁC
 JS:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=10
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=10.1
 Config độc lập (chỉ dùng khi đang dùng kiểu config này):
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=10
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=10.1
 
-NGUỒN ĐỐI CHIẾU
-Module và hook hồ sơ của LAMDev x duyvinh09:
+NGUỒN ĐỐI CHIẾU CÁC NHÁNH ĐÃ CÓ
+LAMDev x duyvinh09 — module, hồ sơ và RevenueCat:
 https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam.sgmodule
 https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locket_profile.js
-Cấu trúc RevenueCat:
 https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locketlam.js
-Camera/media:
-https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locket_remote.js
-@duyvinh09 — nhóm/ID preset, filter config và chú thích:
+@duyvinh09 — filter config và chú thích:
 https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
+Tên hai endpoint AI được đối chiếu từ ảnh Data do bạn cung cấp.

@@ -1,4 +1,4 @@
-/* Shadowrocket request/response hook, v10. Runs locally; no network calls.
+/* Shadowrocket request/response hook, v10.1. Runs locally; no network calls.
  * Diagnostic logs contain fixed labels only, never request/response data.
  * Experimental client-side response override, not an App Store subscription.
  * Keep the private CA key on your device. See HUONG-DAN.txt.
@@ -50,6 +50,21 @@
     "account profile skipped identity", "account profile skipped schema",
     "account profile skipped status or body"
   ];
+  // Append only: retain v10's event indexes and counters for this diagnostic update.
+  var AI_PROBE_PREFIXES = ["AI catalog", "AI generation"];
+  var AI_PROBE_SIGNALS = [
+    "response observed", "HTTP 200", "HTTP 400", "HTTP 401", "HTTP 403",
+    "HTTP 404", "HTTP 409", "HTTP 429", "HTTP 500", "HTTP 502", "HTTP 503",
+    "HTTP other", "HTTP unavailable", "body missing", "body not JSON",
+    "JSON unexpected shape", "result present", "error present",
+    "error unauthenticated", "error permission denied", "error failed precondition",
+    "error resource exhausted", "error invalid argument", "error not found",
+    "error internal", "error unavailable", "error unknown",
+    "error mentions subscription", "error mentions preset"
+  ];
+  AI_PROBE_PREFIXES.forEach(function (prefix) {
+    AI_PROBE_SIGNALS.forEach(function (signal) { DIAGNOSTIC_EVENTS.push(prefix + " " + signal); });
+  });
 
   function readDiagnostic(index) {
     try {
@@ -66,7 +81,7 @@
 
   function diagnostic(label) {
     if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[LL10] " + label);
+      console.log("[LL10.1] " + label);
     }
     // One bounded key per fixed event; never store URLs, headers, IDs or bodies.
     try {
@@ -85,9 +100,9 @@
   function diagnosticPage() {
     var storageAvailable = typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function";
     var html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">' +
-      '<title>Locket Local Diagnostic v10</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
+      '<title>Locket Local Diagnostic v10.1</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
       'h1{font-size:23px}article{border:1px solid #444;border-radius:10px;padding:12px;margin:10px 0}' +
-      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v10</h1>' +
+      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v10.1</h1>' +
       '<p>This page confirms the local status hook ran. It does not prove Gold works.</p>' +
       '<p>Recording target: 30 seconds for both default and gold branches when media is patched.</p>' +
       '<p>Filter status confirms picker configuration only. Image generation still depends on Locket and its preset catalog.</p>' +
@@ -98,10 +113,21 @@
       return '<article>' + label + '<br><b>' + (value ? 'OBSERVED ' + value.count : 'NOT OBSERVED') + '</b>' +
         (value ? '<br><small>Last seen (UTC): ' + value.last + '</small>' : '') + '</article>';
     }
+    html += '<h2>AI endpoint diagnostics</h2><p>Observed HTTP/error categories only. These are not proof of successful generation. v10 counters are retained.</p>';
+    AI_PROBE_PREFIXES.forEach(function (prefix) {
+      html += '<h3>' + prefix + '</h3>';
+      var observed = 0;
+      AI_PROBE_SIGNALS.forEach(function (signal) {
+        var label = prefix + " " + signal, index = DIAGNOSTIC_EVENTS.indexOf(label);
+        if (readDiagnostic(index)) { html += eventCard(label, index); observed++; }
+      });
+      if (!observed) html += '<p>No response observed by this probe yet.</p>';
+    });
+    html += '<details><summary>Configuration and account counters</summary>';
     ["revenuecat patched", "account hook response", "account profile gold patched", "account profile skipped identity", "account profile skipped schema", "media request cache cleared", "media patched", "captions patched", "widget gates patched", "filters patched", "filter theme gate patched", "filters skipped schema"].forEach(function (label) {
       html += eventCard(label, DIAGNOSTIC_EVENTS.indexOf(label));
     });
-    html += '<h2>Media response details</h2>';
+    html += '</details><h2>Media response details</h2>';
     var detailCount = 0;
     DIAGNOSTIC_EVENTS.forEach(function (label, index) {
       if (/^media (state |missing |invalid |unsupported )/.test(label) && readDiagnostic(index)) {
@@ -218,6 +244,33 @@
 
   function successful(response) {
     return response && (response.status === undefined || /^(?:HTTP\/\S+\s+)?200(?:\s|$)/.test(String(response.status)));
+  }
+
+  function aiProbe(prefix, response) {
+    function record(signal) { diagnostic(prefix + " " + signal); }
+    record("response observed");
+    var status = String(response.status === undefined ? "" : response.status).match(/^(?:HTTP\/\S+\s+)?(\d{3})(?:\s|$)/);
+    var code = status ? status[1] : "";
+    record(code ? (["200", "400", "401", "403", "404", "409", "429", "500", "502", "503"].indexOf(code) >= 0 ? "HTTP " + code : "HTTP other") : "HTTP unavailable");
+    if (typeof response.body !== "string" || !response.body.length) { record("body missing"); return; }
+    var body;
+    try { body = JSON.parse(response.body); }
+    catch (error) { record("body not JSON"); return; }
+    if (!isObject(body)) { record("JSON unexpected shape"); return; }
+    // Only inspect standard error envelopes; never persist the body or message.
+    var failure = body.error || (isObject(body.result) && body.result.error) || (isObject(body.data) && body.data.error);
+    if (failure) {
+      record("error present");
+      var errorCode = isObject(failure) ? failure.status || failure.code : "";
+      var normalized = typeof errorCode === "string" ? errorCode.toLowerCase().replace(/[_-]/g, " ") : "";
+      var recognized = ["unauthenticated", "permission denied", "failed precondition", "resource exhausted", "invalid argument", "not found", "internal", "unavailable"];
+      record("error " + (recognized.indexOf(normalized) >= 0 ? normalized : "unknown"));
+      var message = typeof failure === "string" ? failure : typeof failure.message === "string" ? failure.message : "";
+      if (/\bgold\b|subscription|premium|subscribe|đăng ký|trả phí/i.test(message)) record("error mentions subscription");
+      if (/preset|\bfilter\b|hiệu ứng/i.test(message)) record("error mentions preset");
+    } else if (Object.prototype.hasOwnProperty.call(body, "result") || Object.prototype.hasOwnProperty.call(body, "data")) {
+      record("result present");
+    }
   }
 
   function configObject(entries, key) {
@@ -420,7 +473,11 @@
       return;
     }
     diagnostic(response ? "hook response" : "hook request");
-    if (request && /^https:\/\/api\.locketcamera\.com\/[^#]+$/.test(request.url || "")) {
+    var aiEndpoint = request && (request.url || "").match(/^https:\/\/api\.locketcamera\.com\/(getFilters|generateFilteredImage)\/?(?:\?[^#]*)?$/);
+    if (aiEndpoint && response) {
+      aiProbe(aiEndpoint[1] === "getFilters" ? "AI catalog" : "AI generation", response);
+      // Observe these two responses unchanged, including denials and errors.
+    } else if (request && /^https:\/\/api\.locketcamera\.com\/[^#]+$/.test(request.url || "")) {
       if (response) {
         diagnostic("account hook response");
         var subject = accountSubject(request.headers);
