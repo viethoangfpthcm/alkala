@@ -1,4 +1,4 @@
-/* Shadowrocket request/response hook, v3. Runs locally; no network calls.
+/* Shadowrocket request/response hook, v4. Runs locally; no network calls.
  * Diagnostic logs contain fixed labels only, never request/response data.
  * Experimental client-side response override, not an App Store subscription.
  * Keep the private CA key on your device. See HUONG-DAN.txt.
@@ -6,11 +6,66 @@
 (function () {
   "use strict";
   var VIDEO_SECONDS = 30;
+  var DIAGNOSTIC_PREFIX = "locket-local.v4.event.";
+  var DIAGNOSTIC_EVENTS = [
+    "hook request", "hook response", "revenuecat request ready",
+    "revenuecat patched", "media patched", "revenuecat skipped identity",
+    "revenuecat skipped identity or subscriber", "revenuecat skipped schema",
+    "revenuecat skipped status or body", "media skipped schema",
+    "media skipped status or body", "skipped route", "error invalid body or schema"
+  ];
+
+  function readDiagnostic(index) {
+    try {
+      if (typeof $persistentStore === "undefined" || typeof $persistentStore.read !== "function") return null;
+      var value = JSON.parse($persistentStore.read(DIAGNOSTIC_PREFIX + index) || "null");
+      if (isObject(value) && typeof value.count === "number" && isFinite(value.count) &&
+          value.count >= 0 && value.count <= 1000000 && Math.floor(value.count) === value.count &&
+          typeof value.last === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value.last)) {
+        return value;
+      }
+    } catch (error) {}
+    return null;
+  }
 
   function diagnostic(label) {
     if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[LL3] " + label);
+      console.log("[LL4] " + label);
     }
+    // One bounded key per fixed event; never store URLs, headers, IDs or bodies.
+    try {
+      var index = DIAGNOSTIC_EVENTS.indexOf(label);
+      if (index < 0 || typeof $persistentStore === "undefined" || typeof $persistentStore.write !== "function") return;
+      var previous = readDiagnostic(index);
+      $persistentStore.write(JSON.stringify({
+        count: previous ? Math.min(previous.count + 1, 1000000) : 1,
+        last: new Date().toISOString()
+      }), DIAGNOSTIC_PREFIX + index);
+    } catch (error) {
+      // Diagnostic storage must never change the intercepted request/response.
+    }
+  }
+
+  function diagnosticPage() {
+    var storageAvailable = typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function";
+    var html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">' +
+      '<title>Locket Local Diagnostic v4</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
+      'h1{font-size:23px}article{border:1px solid #444;border-radius:10px;padding:12px;margin:10px 0}' +
+      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v4</h1>' +
+      '<p>This page confirms the local status hook ran. It does not prove Gold works.</p>' +
+      '<p>Storage: ' + (storageAvailable ? 'read API available' : 'UNAVAILABLE') + '</p>' +
+      '<p>Open Locket, try the feature, then <a href="http://locket-local.test/status">refresh this page</a>.</p>';
+    DIAGNOSTIC_EVENTS.forEach(function (label, index) {
+      var value = readDiagnostic(index);
+      html += '<article>' + label + '<br><b>' + (value ? 'OBSERVED ' + value.count : 'NOT OBSERVED') + '</b>' +
+        (value ? '<br><small>Last seen (UTC): ' + value.last + '</small>' : '') + '</article>';
+    });
+    html += '<p>Only fixed event labels, counts and timestamps are kept on this device. No request data is saved.</p></html>';
+    return { response: {
+      status: 200,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+      body: html
+    } };
   }
 
   function isObject(value) {
@@ -106,6 +161,10 @@
   try {
     var request = typeof $request === "undefined" ? null : $request;
     var response = typeof $response === "undefined" ? null : $response;
+    if (request && /^http:\/\/locket-local\.test\/status(?:\?[^#]*)?$/.test(request.url || "")) {
+      $done(diagnosticPage());
+      return;
+    }
     diagnostic(response ? "hook response" : "hook request");
     if (request && /^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/[^#]+$/.test(request.url || "")) {
       if (successful(response) && typeof response.body === "string") {

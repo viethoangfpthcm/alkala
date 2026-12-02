@@ -1,77 +1,64 @@
-LOCKET LOCAL MEDIA v3 — CÀI BẰNG URL
+LOCKET LOCAL DIAGNOSTIC v4
 
-Repo: https://github.com/viethoangfpthcm/alkala
+Bản này bổ sung trang kiểm tra hook để tránh phải tìm console.log trong UI
+Shadowrocket. Đây chưa phải xác nhận đã mở thành công các tính năng Gold.
 
-CHỌN MỘT CÁCH CÀI
-A. Module, giữ cấu hình mạng đang dùng:
-Trong Shadowrocket > Config > Modules > dấu +, dán URL:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.sgmodule
-Tải và bật module. Tắt module Locket cũ để tránh hai script sửa cùng phản hồi.
+CÀI MODULE VÀO CẤU HÌNH ĐANG GIẢI MÃ ĐƯỢC
+1. Giữ cấu hình và CA mà bạn đã xác nhận Trusted by System, có bản ghi MITM.
+2. Trong Shadowrocket > Config > Modules > dấu +, tải module:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=4
+3. Tắt module Locket khác nếu có, bật Locket Local Diagnostic v4.
+4. Chọn Use Config / Compile Config để tải tài nguyên mới. Script URL của
+   bản này kết thúc bằng locket-local.js?v=4.
+5. Giữ DNS iPhone ở Tự động và kết nối Shadowrocket đang bật.
 
-B. Cấu hình độc lập:
-Trong Shadowrocket > Config > dấu +, dán URL:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf
-Tải rồi chọn Use Config. Cấu hình này dùng FINAL,DIRECT.
+MỞ TRANG KIỂM TRA
+Trên chính iPhone, gõ đầy đủ địa chỉ HTTP sau vào thanh địa chỉ Safari:
+http://locket-local.test/status
 
-SCRIPT
-Cả ba hook dùng chung file:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js
+Đây là địa chỉ tổng hợp do hook của module trả lời trên thiết bị, không
+phải website công khai. Cần bật đúng module và Shadowrocket để mở.
+Nếu trang mở được, bạn sẽ thấy tiêu đề Locket Local Diagnostic v4.
+Nếu Safari không mở được, chụp thông báo lỗi; chưa cần đổi chứng chỉ.
 
-Sau khi nhập, chọn Use Config / Compile Config. Vào phần Script URL của
-cấu hình, tải lại URL nếu cần và kiểm tra tải thành công. Một URL dùng chung
-cho ba hook có thể chỉ hiện một tài nguyên tải về.
+ĐỌC KẾT QUẢ
+1. Đóng/mở lại Locket và thử tính năng bị thiếu.
+2. Quay lại Safari, tải lại trang kiểm tra.
+3. Chụp các mục revenuecat request ready, revenuecat patched, media patched
+   và mục error/skipped nào có OBSERVED.
 
-HTTPS VÀ DNS
-Chuyển DNS iPhone về Tự động trong lúc thử module. Hồ sơ DNS riêng có thể
-chặn kết nối RevenueCat trước khi Shadowrocket xử lý.
-Bật HTTPS Decryption cho cấu hình đang dùng. Cài và tin cậy CA do chính
-Shadowrocket trên iPhone tạo, hoặc dùng lại CA trên máy đã cài trước đó.
-Các hostname giải mã:
-api.revenuecat.com
-api.rc-backup.com
-firebaseremoteconfig.googleapis.com
+OBSERVED: nhánh đó đã chạy ít nhất một lần kể từ khi dùng v4.
+NOT OBSERVED: chưa lưu được sự kiện đó; không tự suy ra nguyên nhân.
+Storage UNAVAILABLE: runtime không cung cấp API đọc lưu trữ, nên không thể
+dựa vào các bộ đếm để chẩn đoán.
+Thời điểm được ghi bằng UTC để phân biệt dữ liệu cũ; bộ đếm tồn tại qua
+các lần mở app và chỉ dùng cho chẩn đoán, không phải trạng thái thuê bao.
+Ngay cả khi cả hai nhánh patched, vẫn phải kiểm tra tính năng thực tế.
 
-Chọn Global Routing = Config, bật kết nối Shadowrocket, đóng/mở lại Locket.
-Thử gửi một ảnh từ thư viện, quay 30 giây rồi gửi và xem lại video.
-Giữ Shadowrocket bật: bạn đã xác nhận bộ gốc cũng cần nó để chạy hai tính năng.
+PHẠM VI
+V4 giữ logic sửa Gold/media của v3. Nó bổ sung một HTTP hook chính xác cho
+locket-local.test/status cùng ánh xạ hostname và quy tắc DIRECT tương ứng.
+Không thêm hostname giải mã HTTPS ngoài ba hostname đã có từ v2/v3.
+Nhật ký lưu riêng từng nhãn cố định, số lần và thời điểm trên thiết bị;
+không lưu hay gửi token, header, ID tài khoản hoặc nội dung phản hồi.
+Gỡ module để ngừng trang kiểm tra; các bộ đếm nhỏ có thể còn trong lưu trữ
+script của Shadowrocket. Mã không có khóa riêng CA dựng sẵn.
 
-TỰ SỬA
-Đổi VIDEO_SECONDS trong locket-local.js nếu muốn thử thời lượng khác.
-Sau khi sửa trên GitHub, cập nhật Script URL và biên dịch lại cấu hình.
-URL trỏ nhánh main nên thay đổi file trên main có thể thay đổi mã được tải.
+KẾT QUẢ KIỂM TRA
+29 kiểm tra mô phỏng đã đạt, gồm lỗi dữ liệu, giới hạn phạm vi và bảo đảm
+trang chẩn đoán không ghi lại dữ liệu yêu cầu. Chưa kiểm thử runtime trên
+iPhone; trang kiểm tra và tính năng Gold vẫn cần kiểm chứng thực tế.
 
-GIỚI HẠN
-23 kiểm tra mô phỏng đã đạt cho JS v3. Chưa kiểm thử trực tiếp trên iPhone;
-không cam kết mọi tính năng hay việc gửi nội dung được máy chủ chấp nhận.
-DNS chỉ chặn phân giải; không tự chạy các script này.
-Các hostname dùng chung cho nhiều app. Logic Firebase chỉ sửa URL thuộc
-dự án locket-4252a; phạm vi giải mã hostname rộng hơn phạm vi sửa nội dung.
+TỰ SỬA / CÀI CONFIG ĐỘC LẬP
+JS:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=4
+Config độc lập (cần thiết lập lại HTTPS Decryption/CA nếu app không giữ):
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=4
+Nên dùng module để giữ nguyên thiết lập CA của cấu hình đang hoạt động.
 
-NGUỒN
-Tên trường Remote Config đối chiếu với @duyvinh09:
+NGUỒN ĐỐI CHIẾU
+Các tên trường Locket Remote Config của @duyvinh09:
 https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
-Module trong bài bạn đã thử:
-https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam.sgmodule
-
-
-CHẨN ĐOÁN v3
-Đã bổ sung nhận diện header X-Client-Bundle-ID = com.locket.Locket.
-Đây là sửa cho một trường hợp tái hiện bằng dữ liệu mô phỏng; chưa xác nhận
-nguyên nhân thất bại trên iPhone của bạn.
-Script URL của bản này kết thúc bằng locket-local.js?v=3 để tải tài nguyên mới.
-Cập nhật config/module, kiểm tra tên Locket Local Media v3 rồi biên dịch lại.
-Nhật ký chỉ ghi các nhãn cố định [LL3]; không ghi token, URL người dùng,
-header hay nội dung request/response.
-
-Các nhãn cần xem sau khi mở lại Locket:
-[LL3] hook request / hook response: script đã được gọi.
-[LL3] revenuecat request ready: đã nhận diện ứng dụng và xử lý header cache.
-[LL3] revenuecat patched: đã sửa phản hồi RevenueCat.
-[LL3] media patched: đã sửa phản hồi Remote Config cho thư viện/video.
-[LL3] revenuecat skipped identity or subscriber: chưa đủ dữ liệu nhận diện.
-[LL3] media skipped schema hoặc error invalid body or schema: định dạng khác.
-
-Nếu không thấy [LL3], chưa có bằng chứng hook chạy: kiểm tra cấu hình được
-chọn, module bật, HTTPS Decryption và CA trên máy được tin cậy.
-Nếu cả hai nhánh báo patched mà tính năng vẫn thiếu, chưa thể xem là đã sửa
-xong; cần đối chiếu phản hồi/hành vi thực tế. Không kết luận từ dấu tải script.
+Header nhận diện ứng dụng của RevenueCat iOS SDK:
+https://github.com/RevenueCat/purchases-ios/blob/main/Sources/Networking/HTTPClient/HTTPClient.swift
+Bundle ID Locket được đối chiếu từ dữ liệu App Store của Apple.
