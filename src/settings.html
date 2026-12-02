@@ -22,6 +22,8 @@ body{font:16px system-ui;background:#101115;color:#f4f4f6;max-width:700px;margin
 <p>Thêm, sửa câu chữ, emoji và hai màu nền. Giữ tối đa 32 câu. Nhóm trong Locket sẽ cập nhật khi ứng dụng tải lại cấu hình.</p>
 <div id="rows"></div>
 <button type="button" id="add">＋ Thêm chú thích</button>
+<button type="button" id="restoreDefaults" class="muted">Thêm lại các câu mẫu còn thiếu</button>
+<p id="restoreStatus" role="status"></p>
 <p><a href="/status">Xem trạng thái module</a></p>
 <div class="bar"><button type="submit">Lưu tùy chỉnh</button></div>
 </form>
@@ -38,6 +40,11 @@ function addCaption(row){
 }
 initial.captions.forEach(addCaption);
 document.getElementById('add').onclick=()=>addCaption(['user_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9),'','✨','#6846af','#302052']);
+document.getElementById('restoreDefaults').onclick=()=>{
+ const ids=new Set([...rows.children].map(box=>box.dataset.id));let added=0;
+ for(const row of initial.defaults){if(!ids.has(row[0])&&rows.children.length<32){addCaption(row);ids.add(row[0]);added++;}}
+ document.getElementById('restoreStatus').textContent=added?'Đã thêm '+added+' câu mẫu. Bấm Lưu tùy chỉnh để áp dụng.':'Các câu mẫu đã có hoặc danh sách đã đủ 32 câu. Nội dung bạn sửa được giữ nguyên.';
+};
 document.getElementById('editor').onsubmit=()=>{
  const captions=[...rows.children].map(box=>[box.dataset.id,box.querySelector('.text').value.trim(),box.querySelector('.emoji').value,box.querySelector('.c1').value,box.querySelector('.c2').value]);
  document.getElementById('payload').value=JSON.stringify({captions});

@@ -2,7 +2,7 @@
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),path=require("node:path");
 const code=fs.readFileSync(path.join(__dirname,"locket-local.js"),"utf8");
 const defaults=JSON.parse(fs.readFileSync(path.join(__dirname,"src/captions.json"),"utf8"));
-const prefsKey="locket-local.preferences.v1",csrfKey="locket-local.v11.1.csrf",base="http://locket-local.test";
+const prefsKey="locket-local.preferences.v1",csrfKey="locket-local.v11.2.csrf",base="http://locket-local.test";
 const rc={url:"https://api.revenuecat.com/v1/subscribers/test-user",headers:{"User-Agent":"Locket/5188",Authorization:"PRIVATE-TOKEN"}};
 const media={url:"https://firebaseremoteconfig.googleapis.com/v1/projects/locket-4252a/namespaces/firebase:fetch",headers:{}};
 const res=body=>({status:200,body:JSON.stringify(body)});
@@ -25,7 +25,7 @@ check("full media updates enable the native audience picker without dropping oth
  const input={state:"UPDATE",templateVersion:"keep",entries:{send_to_self_only_mode:"disabled",other:"keep"}};
  const r=run(media,res(input)),body=JSON.parse(r.output.body);
  assert.equal(body.entries.send_to_self_only_mode,"always_enabled");assert.equal(body.entries.other,"keep");assert.equal(body.templateVersion,"keep");
- assert.ok(r.logs.includes("[LL11.1] self-only picker configured"));
+ assert.ok(r.logs.includes("[LL11.2] self-only picker configured"));
 });
 check("private, all and selected-friend posts remain exactly as chosen by native Locket",()=>{
  for(const host of ["api.locketcamera.com","us-central1-locket-4252a.cloudfunctions.net"]){
@@ -75,6 +75,9 @@ check("settings reject cross-origin writes, expired forms and invalid caption da
 });
 check("zero custom captions keeps the native caption controls",()=>{
  const store={};save(store,{captions:[]});
+ const before=store[prefsKey],page=run({url:base+"/custom"},undefined,{store}).output.response.body;
+ const initial=JSON.parse(page.match(/const initial=([\s\S]*?);\nconst rows=/)[1]);
+ assert.deepEqual(initial.captions,[]);assert.deepEqual(initial.defaults,defaults);assert.equal(store[prefsKey],before);
  const entries=JSON.parse(run(media,res({state:"UPDATE",entries:{}}),{store}).output.body).entries;
  const groups=JSON.parse(entries.overlay_items);assert.equal(groups.some(g=>g.section==="✨ Chú thích riêng"),false);assert.ok(groups.some(g=>g.items.some(i=>i.overlay_id==="caption:standard")));
 });
@@ -106,16 +109,35 @@ check("wrong hosts and unrelated apps are untouched",()=>{
 check("status separates configured picker from observed UI and ignores old private counters",()=>{
  const store={"locket-local.v11.event.27":JSON.stringify({count:99,last:"2026-12-02T18:00:00.000Z"})};run(media,res({state:"UPDATE",entries:{}}),{store});const before=JSON.stringify(store);
  const page=run({url:base+"/status"},undefined,{store}).output.response.body;
- assert.ok(page.includes("Locket Local v11.1"));assert.ok(page.includes("self-only picker configured"));assert.equal(page.includes("private server confirmed"),false);assert.equal(page.includes("OBSERVED 99"),false);assert.equal(JSON.stringify(store),before);
+ assert.ok(page.includes("Locket Local v11.2"));assert.ok(page.includes("self-only picker configured"));assert.equal(page.includes("private server confirmed"),false);assert.equal(page.includes("OBSERVED 99"),false);assert.equal(JSON.stringify(store),before);
+});
+check("rewritten config activates under the Firebase 12.8 ETag gate with an unchanged upstream template",()=>{
+ // Model the documented SDK gate: setLastETag updates the fetch timestamp only
+ // when its value changes; activate ignores fetched values older than lastApply.
+ function activates(etag){let lastTag='"server-template-35"',updated=100,applied=200;if(etag!==lastTag){lastTag=etag;updated=300;}return updated>applied;}
+ assert.equal(activates('"server-template-35"'),false);
+ const input={...res({state:"UPDATE",templateVersion:"35",entries:{overlay_items:JSON.stringify([{section:"General",items:[{overlay_id:"caption:standard",source:"local"}]}])}}),headers:{etag:'"server-template-35"'}};
+ const r=run(media,input);assert.equal(activates(r.output.headers.etag),true);
+ const groups=JSON.parse(JSON.parse(r.output.body).entries.overlay_items);assert.equal(groups[0].items.length,16);assert.equal(groups[1].section,"General");
+});
+check("caption edits change the cache tag while identical output stays stable and transport headers match the new body",()=>{
+ const store={},input={...res({state:"UPDATE",entries:{unrelated:"keep"}}),headers:{ETag:'"server-template-35"',"Content-Length":"123","Content-Encoding":"gzip","Cache-Control":"max-age=43200","Content-Type":"application/json","X-Test":"keep"}};
+ const before=JSON.stringify(input),first=run(media,input,{store}).output;
+ assert.equal(first.headers.ETag,undefined);assert.equal(first.headers["Content-Length"],undefined);assert.equal(first.headers["Content-Encoding"],undefined);assert.equal(first.headers["Cache-Control"],"no-store");assert.equal(first.headers["X-Test"],"keep");assert.equal(first.headers["Content-Type"],"application/json");
+ assert.equal(run(media,input,{store}).output.headers.etag,first.headers.etag);
+ assert.equal(save(store,{captions:[["mine","Câu vừa đổi","✨","#112233","#445566"]]}).output.response.status,200);
+ const second=run(media,input,{store}).output;assert.notEqual(second.headers.etag,first.headers.etag);assert.equal(run(media,input,{store}).output.headers.etag,second.headers.etag);assert.equal(JSON.stringify(input),before);
+ assert.equal(JSON.parse(JSON.parse(second.body).entries.overlay_items)[0].items[0].caption.text,"Câu vừa đổi");
+ assert.deepEqual(run(media,{...res({state:"NO_CHANGE"}),headers:input.headers}).output,{});
 });
 check("configurations have no posting hooks and retain only media, subscription and local-editor routes",()=>{
  const optional=["locket-diagnostic.sgmodule","remote/locket-local.conf","remote/locket-local.sgmodule","remote/locket-diagnostic.sgmodule"].filter(file=>fs.existsSync(path.join(__dirname,file)));
  for(const file of ["locket-local.conf","locket-local.sgmodule",...optional]){
-  const config=fs.readFileSync(path.join(__dirname,file),"utf8");assert.ok(config.includes("#!name=Locket Local v11.1"));assert.equal(config.includes("locket-private-"),false);assert.equal(config.includes("api.locketcamera.com"),false);assert.equal(config.includes("postMoment"),false);
+  const config=fs.readFileSync(path.join(__dirname,file),"utf8");assert.ok(config.includes("#!name=Locket Local v11.2"));assert.equal(config.includes("locket-private-"),false);assert.equal(config.includes("api.locketcamera.com"),false);assert.equal(config.includes("postMoment"),false);
   const scripts=config.split("\n").filter(l=>l.includes(" = type=http-"));assert.equal(scripts.length,5);
   for(const line of scripts){const pattern=new RegExp(line.match(/,pattern=(.*?),requires-body=/)[1]);assert.equal(pattern.test("https://api.locketcamera.com/postMomentV2"),false);}
-  if(config.includes("script-path=https://"))assert.ok(scripts.every(l=>l.endsWith("locket-local.js?v=11.1")));
+  if(config.includes("script-path=https://"))assert.ok(scripts.every(l=>l.endsWith("locket-local.js?v=11.2")));
  }
  assert.equal(code.includes("function privatePost"),false);assert.equal(code.includes("generateFilteredImage"),false);assert.equal(code.includes("custom_widget_frames"),false);
 });
-process.stdout.write("Passed "+checks+" v11.1 checks. Native picker visibility and real self-only delivery/streaks require iPhone verification.\n");
+process.stdout.write("Passed "+checks+" v11.2 checks. Native picker visibility and real self-only delivery/streaks require iPhone verification.\n");

@@ -1,4 +1,4 @@
-/* Locket Local v11.1: 30-second video, camera roll, captions and native audience picker.
+/* Locket Local v11.2: 30-second video, camera roll, captions and native audience picker.
  * No AI backend, image generation hooks, account profile rewriting, posting rewrites or network calls.
  */
 (function () {
@@ -7,15 +7,15 @@
   var DEFAULT_CAPTIONS = /*CAPTIONS_JSON*/[];
   var SETTINGS_HTML = /*SETTINGS_HTML*/"";
   var PREF_KEY = "locket-local.preferences.v1";
-  var CSRF_KEY = "locket-local.v11.1.csrf";
-  var DIAGNOSTIC_PREFIX = "locket-local.v11.1.event.";
+  var CSRF_KEY = "locket-local.v11.2.csrf";
+  var DIAGNOSTIC_PREFIX = "locket-local.v11.2.event.";
   var EVENTS = ["hook request", "hook response", "revenuecat request ready", "revenuecat patched",
     "revenuecat skipped identity", "revenuecat skipped identity or subscriber", "revenuecat skipped schema",
     "revenuecat skipped status or body", "media request cache cleared", "media patched", "media skipped schema",
     "media skipped status or body", "media state NO_CHANGE", "media state EMPTY_CONFIG", "media state NO_TEMPLATE",
     "media missing state", "media unsupported state", "media invalid root", "media missing entries", "media invalid entries",
     "media invalid recording", "media response without full update", "captions patched", "captions skipped schema",
-    "self-only picker configured", "settings saved", "error invalid body or schema", "skipped route"];
+    "self-only picker configured", "media cache tag updated", "settings saved", "error invalid body or schema", "skipped route"];
   var done = false;
 
   function finish(value) { if (!done) { done = true; $done(value); } }
@@ -30,7 +30,7 @@
   function diagnostic(label) {
     var index = EVENTS.indexOf(label);
     if (index < 0) return;
-    if (typeof console !== "undefined") console.log("[LL11.1] " + label);
+    if (typeof console !== "undefined") console.log("[LL11.2] " + label);
     try {
       var old = readEvent(index);
       $persistentStore.write(JSON.stringify({ count: old ? Math.min(old.count + 1, 1000000) : 1, last: new Date().toISOString() }), DIAGNOSTIC_PREFIX + index);
@@ -62,11 +62,29 @@
   function response(status, body, contentType) {
     return { response: { status: status, headers: { "Content-Type": contentType || "text/html; charset=utf-8", "Cache-Control": "no-store" }, body: body } };
   }
+  function mediaReply(body, original) {
+    var serialized = JSON.stringify(body), hash = 2166136261;
+    // An upstream ETag describes the unmodified template. SDKs that compare
+    // ETags before activate() must see a new tag when local settings change.
+    // This is a content fingerprint, not an authentication/security token.
+    for (var i = 0; i < serialized.length; i++) {
+      hash ^= serialized.charCodeAt(i);
+      hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    var headers = {};
+    Object.keys(original.headers || {}).forEach(function (key) {
+      if (!/^(etag|content-length|content-encoding|cache-control)$/i.test(key)) headers[key] = original.headers[key];
+    });
+    headers.etag = '"ll11.2-' + hash.toString(16) + '"';
+    headers["Cache-Control"] = "no-store";
+    diagnostic("media cache tag updated");
+    return { body: serialized, headers: headers };
+  }
   function settingsPage(notice) {
     var nonce = Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
     if ($persistentStore.write(JSON.stringify({ value: nonce, expires: Date.now() + 600000 }), CSRF_KEY) === false) throw new Error("Storage unavailable");
     var prefs = readPreferences();
-    var safeJSON = JSON.stringify(prefs).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+    var safeJSON = JSON.stringify({ captions: prefs.captions, defaults: DEFAULT_CAPTIONS }).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
     var message = prefs.invalid ? "Không đọc được chú thích đã lưu. Đang dùng bộ mặc định; bạn có thể chỉnh và lưu lại." : notice;
     return response(200, SETTINGS_HTML.replace("__SETTINGS_JSON__", function () { return safeJSON; })
       .replace("__CSRF__", function () { return nonce; }).replace("__NOTICE__", function () { return message; }));
@@ -96,11 +114,11 @@
   }
   function statusPage() {
     var p = readPreferences();
-    var html = '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Locket Local v11.1</title>' +
+    var html = '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Locket Local v11.2</title>' +
       '<style>body{font:16px system-ui;background:#111;color:#eee;margin:22px}article{border:1px solid #444;padding:12px;border-radius:12px;margin:10px 0}a{color:#9cc8ff}small{color:#aaa}</style>' +
-      '<h1>Locket Local v11.1</h1><p>Quay 30 giây · ảnh thư viện · chú thích</p><p><a href="/custom">Chỉnh chú thích</a></p>' +
+      '<h1>Locket Local v11.2</h1><p>Quay 30 giây · ảnh thư viện · chú thích</p><p><a href="/custom">Chỉnh chú thích</a></p>' +
       '<p>Chọn <b>Riêng tư / Tất cả trực tiếp trong Locket</b>. Công tắc ép riêng tư trên web của v11 không còn áp dụng.</p>' +
-      '<p>Số chú thích riêng: ' + p.captions.length + '</p><p>self-only picker configured chỉ xác nhận đã ghi cấu hình bật lựa chọn, không chứng minh nút đã xuất hiện, bài đã riêng tư hoặc chuỗi đã tăng. Kiểm tra trên Locket.</p>';
+      '<p>Số chú thích riêng: ' + p.captions.length + '</p><p>captions patched xác nhận đã tạo nhóm chú thích; media cache tag updated xác nhận đã cập nhật mã cache theo nội dung. Các mục này chưa chứng minh giao diện đã áp dụng. Số chú thích riêng bằng 0 nghĩa là danh sách lưu đang rỗng. Kiểm tra trên Locket.</p>';
     EVENTS.forEach(function (label, index) {
       var e = readEvent(index);
       if (e) html += '<article>' + label + '<br><b>OBSERVED ' + e.count + '</b><br><small>' + e.last + '</small></article>';
@@ -151,7 +169,7 @@
       }
       if (!successful(reply) || typeof reply.body !== "string") { diagnostic("media skipped status or body"); return finish({}); }
       var body = JSON.parse(reply.body);
-      if (mediaConfig(body)) { diagnostic("media patched"); return finish({ body: JSON.stringify(body) }); }
+      if (mediaConfig(body)) { diagnostic("media patched"); return finish(mediaReply(body, reply)); }
       if (isObject(body) && ["NO_CHANGE", "EMPTY_CONFIG", "NO_TEMPLATE"].indexOf(body.state) >= 0) diagnostic("media response without full update");
       else diagnostic("media skipped schema");
       return finish({});

@@ -1,22 +1,27 @@
-LOCKET LOCAL v11.1 — chọn Riêng tư / Tất cả ngay trong Locket
+LOCKET LOCAL v11.2 — sửa cache chú thích; giữ lựa chọn riêng tư trong Locket
 
 THAY ĐỔI
+- Sửa phản hồi cấu hình: mã ETag riêng phụ thuộc nội dung đã chỉnh thay vì
+  giữ ETag của mẫu gốc trên máy chủ. Các Firebase SDK dùng ETag để quyết
+  định activate có thể bỏ qua nội dung sửa nếu ETag không đổi.
+- Bộ mẫu 16 câu được giữ. Thêm nút “Thêm lại các câu mẫu còn thiếu” trong
+  trình chỉnh chú thích, không ghi đè câu đã sửa và chỉ lưu khi bạn bấm Lưu.
 - Bật send_to_self_only_mode = always_enabled trong Remote Config, theo
   tham số được dùng trong mã tham chiếu duyvinh09/Module_IOS.
 - Dùng lựa chọn người xem có sẵn của Locket cho từng bài, giống mục đích
   nút Riêng tư / Tất cả trong ảnh bạn gửi. Không tự vẽ nút vào app.
-- Bỏ công tắc ép riêng tư trên web của v11 và các hook sửa postMoment.
+- Tiếp tục bỏ công tắc ép riêng tư trên web của v11 và các hook sửa postMoment.
   Locket tự xử lý người nhận và chuỗi theo lựa chọn trong ứng dụng.
 - Giữ quay 30 giây, ảnh thư viện, 16 chú thích và trình sửa chú thích.
 - Các chú thích đã sửa ở v11 được giữ lại. Không có nhánh AI.
 
 CẬP NHẬT TRÊN IPHONE
 1. Shadowrocket > Config > Modules: cập nhật module bằng URL:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=11.1
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=11.2
 2. Chỉ bật một module Locket. Tắt/xóa module v11 và các bản Locket khác
    nếu chúng vẫn xuất hiện riêng trong danh sách để tránh ghi đè.
 3. Lưu/Compile Config theo giao diện hiện có; Script URL phải kết thúc:
-locket-local.js?v=11.1
+locket-local.js?v=11.2
 4. Giữ HTTPS Decryption và CA Shadowrocket đã tin cậy. Không cần tạo CA
    mới. DNS iPhone giữ Tự động. Khởi động lại kết nối Shadowrocket.
 5. Mở Locket để tải cấu hình, sau đó vuốt tắt hẳn và mở lại ứng dụng.
@@ -38,6 +43,21 @@ nhận cấu hình đầy đủ mới; mở lại Locket sau đó. Không gỡ/x
 Nếu đã có sự kiện mới mà vẫn không thấy nút, cần đối chiếu phiên bản Locket
 và ảnh màn hình gửi; không thêm tên cấu hình phỏng đoán hoặc hứa nút đã có.
 
+NẾU NHÓM CHÚ THÍCH RIÊNG CHƯA HIỆN
+1. Sau khi cập nhật module, mở Locket để có lần tải cấu hình mới.
+2. Vào http://locket-local.test/status, kiểm tra:
+   - Số chú thích riêng lớn hơn 0 (bộ mặc định có 16 câu).
+   - captions patched và media cache tag updated có thời điểm mới.
+3. Sau khi có hai mục mới, vuốt tắt hẳn Locket rồi mở lại và thử chụp ảnh.
+   Nhóm “✨ Chú thích riêng” được đặt trước các nhóm mặc định.
+4. Nếu số câu bằng 0 hoặc thiếu bộ mẫu: mở /custom, bấm “Thêm lại các câu
+   mẫu còn thiếu”, kiểm tra danh sách rồi Lưu tùy chỉnh. Các câu đã sửa có
+   cùng ID được giữ nguyên; danh sách giới hạn 32 câu.
+5. Nếu chưa có media cache tag updated mới, ứng dụng chưa tải cấu hình qua
+   script v11.2. Lưu trang tùy chỉnh không tự ép app tải cấu hình. Không gỡ
+   Locket/xóa dữ liệu. Nếu có sự kiện mới và số câu >0 mà nhóm vẫn mất,
+   cần gửi trạng thái mới để đối chiếu; chưa coi bản sửa là xác nhận trên máy.
+
 TỰ CHỈNH CHÚ THÍCH
 http://locket-local.test/custom
 Sửa câu chữ, emoji, hai màu nền, thêm/xóa tối đa 32 câu rồi Lưu tùy chỉnh.
@@ -46,16 +66,16 @@ Trang này chỉ chỉnh chú thích; người xem được chọn ngay trong Lo
 Các tùy chỉnh lưu trong Shadowrocket trên iPhone này, không đồng bộ GitHub.
 
 KIỂM TRA VÀ GIỚI HẠN
-14 kiểm tra mô phỏng đã đạt, gồm giữ 30 giây/chú thích, lưu/chuyển chú
-thích v11, chống chèn mã từ câu chữ, lỗi dữ liệu và giữ nguyên lựa chọn
-riêng tư/tất cả/bạn bè do Locket gửi. Chưa kiểm tra v11.1 trực tiếp trên
+16 kiểm tra mô phỏng đã đạt, gồm mã cache đổi theo nội dung, giữ 30 giây,
+lưu/chuyển chú thích v11, chống chèn mã từ câu chữ, lỗi dữ liệu và giữ nguyên lựa chọn
+riêng tư/tất cả/bạn bè do Locket gửi. Chưa kiểm tra v11.2 trực tiếp trên
 điện thoại; chưa xác nhận bài riêng tư được tính chuỗi trên tài khoản bạn.
 Mã nguồn src/, tạo lại JS: python build.py. Kiểm tra: node verify.cjs.
 Thông tin gỡ lỗi chỉ gồm nhãn cố định/bộ đếm/thời điểm; không lưu token,
 ảnh, URL ảnh, người nhận hoặc nội dung bài gửi.
 
 LINK KHÁC
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.sgmodule?v=11.1
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=11.1
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.sgmodule?v=11.2
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=11.2
 Trong gói ZIP, file ở remote/ dùng URL GitHub; cấu hình ngoài remote/ dùng
 script-path cục bộ. NGUON.txt ghi nguồn đối chiếu và giới hạn suy luận.
