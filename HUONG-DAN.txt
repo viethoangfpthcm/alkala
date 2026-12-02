@@ -1,11 +1,20 @@
-LOCKET LOCAL DIAGNOSTIC v5
+LOCKET LOCAL DIAGNOSTIC v6
 
 ĐÃ QUAN SÁT TRÊN IPHONE
 Ảnh v4 của bạn cho thấy revenuecat patched = OBSERVED và media skipped
 schema = OBSERVED. Đây là bằng chứng nhánh cấu hình media đã chạy nhưng
 không áp dụng bản sửa; chưa cho biết chính xác trường nào khác dự kiến.
 
-THAY ĐỔI v5
+THAY ĐỔI v6
+- V5 chỉ đặt camera_video_recording.gold.maximum_duration; default giữ mức
+  cũ (có thể 5000 ms). V6 đặt cả default và gold thành 30000 ms (30 giây).
+- Khi thiếu nhánh/trường định dạng, bổ sung size=1080, file_type=mp4,
+  video_codec=h265 theo bộ gốc đã đối chiếu. Giữ giá trị chất lượng/codec
+  sẵn có; chỉ thay giới hạn thời lượng trên cả hai nhánh.
+- Đây là bản sửa cho giới hạn quay. Vẫn phải thử quay và gửi video trên
+  iPhone, không suy ra thành công thực tế từ kiểm tra mô phỏng.
+
+Các phần xử lý cache đã có ở v5 được giữ lại:
 - Thêm http-request hook cho đúng Firebase Remote Config dự án locket-4252a.
 - Loại bỏ If-None-Match / If-Modified-Since nếu có, giữ nguyên header xác thực
   và body yêu cầu. Mục tiêu là nhận template đầy đủ thay cho trả lời cache.
@@ -13,23 +22,26 @@ THAY ĐỔI v5
   cấu trúc recording không phù hợp. Không tạo UPDATE chỉ có vài tham số
   từ một phản hồi NO_CHANGE, vì có thể làm mất cấu hình khác trong cache.
 - Chỉ sửa media khi có phản hồi UPDATE với entries hợp lệ.
-- Bộ đếm v5 tách khỏi v4. Mục media request cache cleared cho biết hook
+- Bộ đếm v6 tách khỏi v4. Mục media request cache cleared cho biết hook
   đã áp dụng xử lý header; không khẳng định header cache ban đầu có tồn tại.
 
 CẬP NHẬT MODULE, GIỮ CẤU HÌNH VÀ CA ĐANG HOẠT ĐỘNG
 Trong Shadowrocket > Config > Modules, cập nhật/thêm module:
 https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=5
-Chỉ bật một module Locket. Tên cần thấy: Locket Local Diagnostic v5.
+Chỉ bật một module Locket. Tên cần thấy: Locket Local Diagnostic v6.
 Chọn Use Config / Compile Config. Script URL phải kết thúc bằng:
 locket-local.js?v=5
 Giữ DNS Tự động, HTTPS Decryption và CA đang được tin cậy như trước.
 Không thay bằng config độc lập chỉ để cập nhật module.
 
-THỬ VÀ XEM KẾT QUẢ
-1. Đóng Locket, tắt/bật lại Shadowrocket rồi mở Locket và thử tính năng.
+THỬ QUAY 30 GIÂY VÀ XEM KẾT QUẢ
+1. Đóng Locket, tắt/bật lại Shadowrocket rồi mở Locket và thử quay qua 5 giây.
+   Sau khi media patched đã tăng ở v6, đóng/mở lại Locket để thử cấu hình
+   vừa tải nếu app dùng cơ chế kích hoạt ở lần khởi động sau.
+   Thử quay đến 30 giây, gửi và xem lại video đã gửi để đối chiếu thời lượng.
 2. Trên Safari của chính iPhone, mở hoặc tải lại:
 http://locket-local.test/status
-3. Xác nhận tiêu đề Diagnostic v5 và gửi ảnh các mục đầu:
+3. Xác nhận tiêu đề Diagnostic v6 và gửi ảnh các mục đầu:
    revenuecat patched
    media request cache cleared
    media patched
@@ -49,7 +61,7 @@ PHẠM VI VÀ KIỂM TRA
 Không có tên miền giải mã HTTPS mới. HTTP status hook trả lời cục bộ như v4.
 Chỉ nhãn cố định, bộ đếm và thời điểm được lưu trên thiết bị; không lưu token,
 ID, URL người dùng hay body. Không gửi dữ liệu chẩn đoán lên máy chủ.
-33 kiểm tra mô phỏng đã đạt. Chưa xác nhận v5 mở được tính năng thực tế trên
+36 kiểm tra mô phỏng đã đạt. Chưa xác nhận v6 mở được tính năng thực tế trên
 iPhone; kết quả tiếp theo cần dựa vào trang chẩn đoán và thao tác trong app.
 
 LINK KHÁC
@@ -67,3 +79,6 @@ Các trường Locket Remote Config của @duyvinh09:
 https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
 RevenueCat iOS SDK:
 https://github.com/RevenueCat/purchases-ios/blob/main/Sources/Networking/HTTPClient/HTTPClient.swift
+
+Nguồn đối chiếu cấu hình quay có cả nhánh default và gold:
+https://raw.githubusercontent.com/leanhminh2104/locketlam/refs/heads/shadowrocket/locketlam/locket_remote.js

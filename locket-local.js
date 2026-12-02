@@ -1,4 +1,4 @@
-/* Shadowrocket request/response hook, v5. Runs locally; no network calls.
+/* Shadowrocket request/response hook, v6. Runs locally; no network calls.
  * Diagnostic logs contain fixed labels only, never request/response data.
  * Experimental client-side response override, not an App Store subscription.
  * Keep the private CA key on your device. See HUONG-DAN.txt.
@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   var VIDEO_SECONDS = 30;
-  var DIAGNOSTIC_PREFIX = "locket-local.v5.event.";
+  var DIAGNOSTIC_PREFIX = "locket-local.v6.event.";
   var DIAGNOSTIC_EVENTS = [
     "hook request", "hook response", "revenuecat request ready",
     "revenuecat patched", "media patched", "revenuecat skipped identity",
@@ -34,7 +34,7 @@
 
   function diagnostic(label) {
     if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[LL5] " + label);
+      console.log("[LL6] " + label);
     }
     // One bounded key per fixed event; never store URLs, headers, IDs or bodies.
     try {
@@ -53,10 +53,11 @@
   function diagnosticPage() {
     var storageAvailable = typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function";
     var html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">' +
-      '<title>Locket Local Diagnostic v5</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
+      '<title>Locket Local Diagnostic v6</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
       'h1{font-size:23px}article{border:1px solid #444;border-radius:10px;padding:12px;margin:10px 0}' +
-      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v5</h1>' +
+      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v6</h1>' +
       '<p>This page confirms the local status hook ran. It does not prove Gold works.</p>' +
+      '<p>Recording target: 30 seconds for both default and gold branches when media is patched.</p>' +
       '<p>Storage: ' + (storageAvailable ? 'read API available' : 'UNAVAILABLE') + '</p>' +
       '<p>Open Locket, try the feature, then <a href="http://locket-local.test/status">refresh this page</a>.</p>';
     function eventCard(label, index) {
@@ -138,6 +139,17 @@
     return value;
   }
 
+  function recordingBranch(branch) {
+    branch = branch || {};
+    // The known-working reference supplies these fields in both branches.
+    // Keep existing format/quality choices; fill fields that are not supplied.
+    if (branch.size === undefined || branch.size === null) branch.size = 1080;
+    if (branch.file_type === undefined || branch.file_type === null) branch.file_type = "mp4";
+    if (branch.video_codec === undefined || branch.video_codec === null) branch.video_codec = "h265";
+    branch.maximum_duration = VIDEO_SECONDS * 1000;
+    return branch;
+  }
+
   function mediaConfig(body) {
     if (!isObject(body)) {
       diagnostic("media invalid root");
@@ -164,7 +176,8 @@
     var camera = configObject(entries, "camera");
     var roll = configObject(entries, "camera_roll");
     var recording = configObject(entries, "camera_video_recording");
-    if (recording.gold !== undefined && !isObject(recording.gold)) {
+    if ((recording.gold !== undefined && recording.gold !== null && !isObject(recording.gold)) ||
+        (recording.default !== undefined && recording.default !== null && !isObject(recording.default))) {
       diagnostic("media invalid recording");
       return false;
     }
@@ -180,9 +193,9 @@
     ["video_max_duration", "videoMaxDuration", "trim_max_duration", "trimMaxDuration", "camera_roll_max_duration"].forEach(function (key) {
       roll[key] = VIDEO_SECONDS;
     });
-    recording.gold = recording.gold || {};
     // This field is in milliseconds; camera/camera_roll use seconds.
-    recording.gold.maximum_duration = VIDEO_SECONDS * 1000;
+    recording.default = recordingBranch(recording.default);
+    recording.gold = recordingBranch(recording.gold);
     entries.feature_gates = JSON.stringify(gates);
     entries.upsell_features = JSON.stringify(upsell);
     entries.camera = JSON.stringify(camera);
