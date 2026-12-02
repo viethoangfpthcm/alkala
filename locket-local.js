@@ -1,4 +1,4 @@
-/* Shadowrocket request/response hook, v10.1. Runs locally; no network calls.
+/* Shadowrocket request/response hook, v10.2. Runs locally; no network calls.
  * Diagnostic logs contain fixed labels only, never request/response data.
  * Experimental client-side response override, not an App Store subscription.
  * Keep the private CA key on your device. See HUONG-DAN.txt.
@@ -65,6 +65,69 @@
   AI_PROBE_PREFIXES.forEach(function (prefix) {
     AI_PROBE_SIGNALS.forEach(function (signal) { DIAGNOSTIC_EVENTS.push(prefix + " " + signal); });
   });
+  var AI_SHAPE_FIELDS = [
+    "result", "data", "results", "success", "status", "state", "code", "message", "error", "details",
+    "is_gold", "isGold", "gold", "Gold", "has_gold", "hasGold", "is_subscribed", "isSubscribed",
+    "premium", "isPremium", "is_premium", "requiresGold", "requires_gold", "gold_required",
+    "requires_subscription", "requiresSubscription", "is_locked", "isLocked", "locked",
+    "can_view", "canView", "can_generate", "canGenerate", "is_preview", "isPreview", "preview",
+    "is_paid", "isPaid", "is_blurred", "isBlurred", "blurred", "watermark", "subscription",
+    "subscription_status", "subscriptionStatus", "entitlements", "account", "user", "profile",
+    "image", "images", "url", "image_url", "imageUrl", "filtered_image_url", "filteredImageUrl",
+    "filteredImage", "output", "output_url", "outputUrl", "output_image_url", "outputImageUrl",
+    "image_path", "imagePath", "filtered_image_path", "filteredImagePath", "download_url", "downloadUrl",
+    "original_url", "originalUrl", "generated_image_url", "generatedImageUrl", "blurred_image_url", "blurredImageUrl",
+    "id", "uid", "task_id", "taskId", "job_id", "jobId", "filter", "filter_id", "filterId",
+    "preset", "preset_id", "presetId", "filters", "items", "expiration", "expires_at", "expiresAt"
+  ];
+  var AI_SAFE_STATES = ["success", "completed", "complete", "pending", "processing", "failed", "locked",
+    "requires_subscription", "gold_required", "free", "gold", "active", "inactive", "expired", "ready"];
+  var AI_SHAPE_TYPES = ["object", "array", "string hidden", "URL hidden", "number hidden", "true", "false", "null", "unavailable"];
+  AI_SAFE_STATES.forEach(function (state) { AI_SHAPE_TYPES.push("state " + state); });
+
+  function shapeKey(prefix) { return "locket-local.v10.shape." + (prefix === "AI catalog" ? "catalog" : "generation"); }
+
+  function saveAiShape(prefix, body) {
+    try {
+      if (typeof $persistentStore === "undefined" || typeof $persistentStore.write !== "function") return;
+      var rows = [], seen = {}, visited = 0;
+      function visit(value, path, depth) {
+        if (++visited > 256 || rows.length >= 80 || depth > 6) return;
+        var type = value === undefined ? "unavailable" : value === null ? "null" : Array.isArray(value) ? "array" :
+          typeof value === "object" ? "object" : typeof value === "boolean" ? String(value) :
+          typeof value === "number" ? "number hidden" : /^https?:\/\//i.test(String(value)) ? "URL hidden" : "string hidden";
+        var field = path[path.length - 1];
+        if (typeof value === "string" && ["status", "state", "subscription_status", "subscriptionStatus"].indexOf(field) >= 0 &&
+            AI_SAFE_STATES.indexOf(value.toLowerCase()) >= 0) type = "state " + value.toLowerCase();
+        var signature = path.join(".") + ":" + type;
+        if (!seen[signature]) { rows.push({ path: path, type: type }); seen[signature] = true; }
+        if (Array.isArray(value)) {
+          value.slice(0, 3).forEach(function (child) { visit(child, path.concat(["[]"]), depth + 1); });
+        } else if (isObject(value)) {
+          Object.keys(value).slice(0, 64).forEach(function (key) {
+            // Unknown keys may themselves be user IDs. Never save their spelling.
+            visit(value[key], path.concat([AI_SHAPE_FIELDS.indexOf(key) >= 0 ? key : "[other]"]), depth + 1);
+          });
+        }
+      }
+      visit(body, ["$"], 0);
+      $persistentStore.write(JSON.stringify({ last: new Date().toISOString(), rows: rows }), shapeKey(prefix));
+    } catch (error) {}
+  }
+
+  function readAiShape(prefix) {
+    try {
+      if (typeof $persistentStore === "undefined" || typeof $persistentStore.read !== "function") return null;
+      var value = JSON.parse($persistentStore.read(shapeKey(prefix)) || "null");
+      if (!isObject(value) || typeof value.last !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value.last) ||
+          !Array.isArray(value.rows) || value.rows.length > 80 || value.rows.some(function (row) {
+            return !isObject(row) || !Array.isArray(row.path) || !row.path.length || row.path.length > 7 ||
+              row.path.some(function (key) { return AI_SHAPE_FIELDS.indexOf(key) < 0 && ["$", "[]", "[other]"].indexOf(key) < 0; }) ||
+              AI_SHAPE_TYPES.indexOf(row.type) < 0;
+          })) return null;
+      return value;
+    } catch (error) { return null; }
+  }
 
   function readDiagnostic(index) {
     try {
@@ -81,7 +144,7 @@
 
   function diagnostic(label) {
     if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[LL10.1] " + label);
+      console.log("[LL10.2] " + label);
     }
     // One bounded key per fixed event; never store URLs, headers, IDs or bodies.
     try {
@@ -100,9 +163,9 @@
   function diagnosticPage() {
     var storageAvailable = typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function";
     var html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">' +
-      '<title>Locket Local Diagnostic v10.1</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
+      '<title>Locket Local Diagnostic v10.2</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
       'h1{font-size:23px}article{border:1px solid #444;border-radius:10px;padding:12px;margin:10px 0}' +
-      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v10.1</h1>' +
+      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v10.2</h1>' +
       '<p>This page confirms the local status hook ran. It does not prove Gold works.</p>' +
       '<p>Recording target: 30 seconds for both default and gold branches when media is patched.</p>' +
       '<p>Filter status confirms picker configuration only. Image generation still depends on Locket and its preset catalog.</p>' +
@@ -122,6 +185,12 @@
         if (readDiagnostic(index)) { html += eventCard(label, index); observed++; }
       });
       if (!observed) html += '<p>No response observed by this probe yet.</p>';
+      var shape = readAiShape(prefix);
+      html += '<h4>' + prefix + ' result shape</h4>';
+      if (shape) {
+        html += '<small>Latest response (UTC): ' + shape.last + '</small><pre style="white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #444;padding:12px">' +
+          shape.rows.map(function (row) { return row.path.join(".") + ": " + row.type; }).join("\n") + '</pre>';
+      } else html += '<p>No redacted shape saved yet.</p>';
     });
     html += '<details><summary>Configuration and account counters</summary>';
     ["revenuecat patched", "account hook response", "account profile gold patched", "account profile skipped identity", "account profile skipped schema", "media request cache cleared", "media patched", "captions patched", "widget gates patched", "filters patched", "filter theme gate patched", "filters skipped schema"].forEach(function (label) {
@@ -140,7 +209,7 @@
     DIAGNOSTIC_EVENTS.forEach(function (label, index) {
       html += eventCard(label, index);
     });
-    html += '</details><p>Only fixed event labels, counts and timestamps are kept on this device. No request data is saved.</p></html>';
+    html += '</details><p>Only fixed event labels, counts, timestamps and redacted response shapes are kept on this device. Values such as IDs, URLs and messages are hidden. Unknown field names are hidden too.</p></html>';
     return { response: {
       status: 200,
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
@@ -252,10 +321,11 @@
     var status = String(response.status === undefined ? "" : response.status).match(/^(?:HTTP\/\S+\s+)?(\d{3})(?:\s|$)/);
     var code = status ? status[1] : "";
     record(code ? (["200", "400", "401", "403", "404", "409", "429", "500", "502", "503"].indexOf(code) >= 0 ? "HTTP " + code : "HTTP other") : "HTTP unavailable");
-    if (typeof response.body !== "string" || !response.body.length) { record("body missing"); return; }
+    if (typeof response.body !== "string" || !response.body.length) { saveAiShape(prefix, undefined); record("body missing"); return; }
     var body;
     try { body = JSON.parse(response.body); }
-    catch (error) { record("body not JSON"); return; }
+    catch (error) { saveAiShape(prefix, undefined); record("body not JSON"); return; }
+    saveAiShape(prefix, body);
     if (!isObject(body)) { record("JSON unexpected shape"); return; }
     // Only inspect standard error envelopes; never persist the body or message.
     var failure = body.error || (isObject(body.result) && body.result.error) || (isObject(body.data) && body.data.error);
