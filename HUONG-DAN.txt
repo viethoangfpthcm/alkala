@@ -1,64 +1,69 @@
-LOCKET LOCAL DIAGNOSTIC v4
+LOCKET LOCAL DIAGNOSTIC v5
 
-Bản này bổ sung trang kiểm tra hook để tránh phải tìm console.log trong UI
-Shadowrocket. Đây chưa phải xác nhận đã mở thành công các tính năng Gold.
+ĐÃ QUAN SÁT TRÊN IPHONE
+Ảnh v4 của bạn cho thấy revenuecat patched = OBSERVED và media skipped
+schema = OBSERVED. Đây là bằng chứng nhánh cấu hình media đã chạy nhưng
+không áp dụng bản sửa; chưa cho biết chính xác trường nào khác dự kiến.
 
-CÀI MODULE VÀO CẤU HÌNH ĐANG GIẢI MÃ ĐƯỢC
-1. Giữ cấu hình và CA mà bạn đã xác nhận Trusted by System, có bản ghi MITM.
-2. Trong Shadowrocket > Config > Modules > dấu +, tải module:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=4
-3. Tắt module Locket khác nếu có, bật Locket Local Diagnostic v4.
-4. Chọn Use Config / Compile Config để tải tài nguyên mới. Script URL của
-   bản này kết thúc bằng locket-local.js?v=4.
-5. Giữ DNS iPhone ở Tự động và kết nối Shadowrocket đang bật.
+THAY ĐỔI v5
+- Thêm http-request hook cho đúng Firebase Remote Config dự án locket-4252a.
+- Loại bỏ If-None-Match / If-Modified-Since nếu có, giữ nguyên header xác thực
+  và body yêu cầu. Mục tiêu là nhận template đầy đủ thay cho trả lời cache.
+- Nhận diện rõ NO_CHANGE, EMPTY_CONFIG, NO_TEMPLATE, thiếu/sai entries và
+  cấu trúc recording không phù hợp. Không tạo UPDATE chỉ có vài tham số
+  từ một phản hồi NO_CHANGE, vì có thể làm mất cấu hình khác trong cache.
+- Chỉ sửa media khi có phản hồi UPDATE với entries hợp lệ.
+- Bộ đếm v5 tách khỏi v4. Mục media request cache cleared cho biết hook
+  đã áp dụng xử lý header; không khẳng định header cache ban đầu có tồn tại.
 
-MỞ TRANG KIỂM TRA
-Trên chính iPhone, gõ đầy đủ địa chỉ HTTP sau vào thanh địa chỉ Safari:
+CẬP NHẬT MODULE, GIỮ CẤU HÌNH VÀ CA ĐANG HOẠT ĐỘNG
+Trong Shadowrocket > Config > Modules, cập nhật/thêm module:
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-diagnostic.sgmodule?v=5
+Chỉ bật một module Locket. Tên cần thấy: Locket Local Diagnostic v5.
+Chọn Use Config / Compile Config. Script URL phải kết thúc bằng:
+locket-local.js?v=5
+Giữ DNS Tự động, HTTPS Decryption và CA đang được tin cậy như trước.
+Không thay bằng config độc lập chỉ để cập nhật module.
+
+THỬ VÀ XEM KẾT QUẢ
+1. Đóng Locket, tắt/bật lại Shadowrocket rồi mở Locket và thử tính năng.
+2. Trên Safari của chính iPhone, mở hoặc tải lại:
 http://locket-local.test/status
+3. Xác nhận tiêu đề Diagnostic v5 và gửi ảnh các mục đầu:
+   revenuecat patched
+   media request cache cleared
+   media patched
+   Media response details
+4. All diagnostic events chứa toàn bộ bộ đếm nếu cần xem thêm.
 
-Đây là địa chỉ tổng hợp do hook của module trả lời trên thiết bị, không
-phải website công khai. Cần bật đúng module và Shadowrocket để mở.
-Nếu trang mở được, bạn sẽ thấy tiêu đề Locket Local Diagnostic v4.
-Nếu Safari không mở được, chụp thông báo lỗi; chưa cần đổi chứng chỉ.
+OBSERVED = nhánh đó đã chạy. Không đồng nghĩa máy chủ chấp nhận video/ảnh.
+NOT OBSERVED = chưa ghi nhận sự kiện ở phiên bản này. V5 chỉ xử lý khi app
+thực sự gửi yêu cầu mạng; nó không điều khiển lịch fetch bên trong app.
+Nếu media patched đã tăng mà giao diện chưa đổi, app có thể cần kích hoạt
+cấu hình đã tải trong một lần khởi động tiếp theo. Chưa xác nhận cách Locket
+hiện tại kích hoạt các tham số đó.
+Nếu Safari không mở được trang hoặc Storage UNAVAILABLE, gửi thông báo lỗi.
+Chưa cần xóa app, đăng xuất hay tạo lại chứng chỉ chỉ để thu thập kết quả.
 
-ĐỌC KẾT QUẢ
-1. Đóng/mở lại Locket và thử tính năng bị thiếu.
-2. Quay lại Safari, tải lại trang kiểm tra.
-3. Chụp các mục revenuecat request ready, revenuecat patched, media patched
-   và mục error/skipped nào có OBSERVED.
+PHẠM VI VÀ KIỂM TRA
+Không có tên miền giải mã HTTPS mới. HTTP status hook trả lời cục bộ như v4.
+Chỉ nhãn cố định, bộ đếm và thời điểm được lưu trên thiết bị; không lưu token,
+ID, URL người dùng hay body. Không gửi dữ liệu chẩn đoán lên máy chủ.
+33 kiểm tra mô phỏng đã đạt. Chưa xác nhận v5 mở được tính năng thực tế trên
+iPhone; kết quả tiếp theo cần dựa vào trang chẩn đoán và thao tác trong app.
 
-OBSERVED: nhánh đó đã chạy ít nhất một lần kể từ khi dùng v4.
-NOT OBSERVED: chưa lưu được sự kiện đó; không tự suy ra nguyên nhân.
-Storage UNAVAILABLE: runtime không cung cấp API đọc lưu trữ, nên không thể
-dựa vào các bộ đếm để chẩn đoán.
-Thời điểm được ghi bằng UTC để phân biệt dữ liệu cũ; bộ đếm tồn tại qua
-các lần mở app và chỉ dùng cho chẩn đoán, không phải trạng thái thuê bao.
-Ngay cả khi cả hai nhánh patched, vẫn phải kiểm tra tính năng thực tế.
-
-PHẠM VI
-V4 giữ logic sửa Gold/media của v3. Nó bổ sung một HTTP hook chính xác cho
-locket-local.test/status cùng ánh xạ hostname và quy tắc DIRECT tương ứng.
-Không thêm hostname giải mã HTTPS ngoài ba hostname đã có từ v2/v3.
-Nhật ký lưu riêng từng nhãn cố định, số lần và thời điểm trên thiết bị;
-không lưu hay gửi token, header, ID tài khoản hoặc nội dung phản hồi.
-Gỡ module để ngừng trang kiểm tra; các bộ đếm nhỏ có thể còn trong lưu trữ
-script của Shadowrocket. Mã không có khóa riêng CA dựng sẵn.
-
-KẾT QUẢ KIỂM TRA
-29 kiểm tra mô phỏng đã đạt, gồm lỗi dữ liệu, giới hạn phạm vi và bảo đảm
-trang chẩn đoán không ghi lại dữ liệu yêu cầu. Chưa kiểm thử runtime trên
-iPhone; trang kiểm tra và tính năng Gold vẫn cần kiểm chứng thực tế.
-
-TỰ SỬA / CÀI CONFIG ĐỘC LẬP
+LINK KHÁC
 JS:
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=4
-Config độc lập (cần thiết lập lại HTTPS Decryption/CA nếu app không giữ):
-https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=4
-Nên dùng module để giữ nguyên thiết lập CA của cấu hình đang hoạt động.
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.js?v=5
+Config độc lập (cần cấu hình HTTPS Decryption/CA trên thiết bị):
+https://raw.githubusercontent.com/viethoangfpthcm/alkala/refs/heads/main/locket-local.conf?v=5
 
 NGUỒN ĐỐI CHIẾU
-Các tên trường Locket Remote Config của @duyvinh09:
+Firebase iOS SDK: header cache và phản hồi fetch
+https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseRemoteConfig/Sources/RCNConfigFetch.m
+Firebase iOS SDK: các trạng thái UPDATE / NO_CHANGE
+https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseRemoteConfig/Sources/RCNConfigContent.m
+Các trường Locket Remote Config của @duyvinh09:
 https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/Locket_Unlocked.js
-Header nhận diện ứng dụng của RevenueCat iOS SDK:
+RevenueCat iOS SDK:
 https://github.com/RevenueCat/purchases-ios/blob/main/Sources/Networking/HTTPClient/HTTPClient.swift
-Bundle ID Locket được đối chiếu từ dữ liệu App Store của Apple.

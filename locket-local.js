@@ -1,4 +1,4 @@
-/* Shadowrocket request/response hook, v4. Runs locally; no network calls.
+/* Shadowrocket request/response hook, v5. Runs locally; no network calls.
  * Diagnostic logs contain fixed labels only, never request/response data.
  * Experimental client-side response override, not an App Store subscription.
  * Keep the private CA key on your device. See HUONG-DAN.txt.
@@ -6,13 +6,17 @@
 (function () {
   "use strict";
   var VIDEO_SECONDS = 30;
-  var DIAGNOSTIC_PREFIX = "locket-local.v4.event.";
+  var DIAGNOSTIC_PREFIX = "locket-local.v5.event.";
   var DIAGNOSTIC_EVENTS = [
     "hook request", "hook response", "revenuecat request ready",
     "revenuecat patched", "media patched", "revenuecat skipped identity",
     "revenuecat skipped identity or subscriber", "revenuecat skipped schema",
     "revenuecat skipped status or body", "media skipped schema",
-    "media skipped status or body", "skipped route", "error invalid body or schema"
+    "media skipped status or body", "skipped route", "error invalid body or schema",
+    "media request cache cleared", "media state NO_CHANGE", "media state EMPTY_CONFIG",
+    "media state NO_TEMPLATE", "media missing state", "media unsupported state",
+    "media invalid root", "media missing entries", "media invalid entries",
+    "media invalid recording", "media response without full update"
   ];
 
   function readDiagnostic(index) {
@@ -30,7 +34,7 @@
 
   function diagnostic(label) {
     if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[LL4] " + label);
+      console.log("[LL5] " + label);
     }
     // One bounded key per fixed event; never store URLs, headers, IDs or bodies.
     try {
@@ -49,18 +53,34 @@
   function diagnosticPage() {
     var storageAvailable = typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function";
     var html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">' +
-      '<title>Locket Local Diagnostic v4</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
+      '<title>Locket Local Diagnostic v5</title><style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}' +
       'h1{font-size:23px}article{border:1px solid #444;border-radius:10px;padding:12px;margin:10px 0}' +
-      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v4</h1>' +
+      'small{color:#aaa}b{color:#7fe6a6}a{color:#86c6ff}</style><h1>Locket Local Diagnostic v5</h1>' +
       '<p>This page confirms the local status hook ran. It does not prove Gold works.</p>' +
       '<p>Storage: ' + (storageAvailable ? 'read API available' : 'UNAVAILABLE') + '</p>' +
       '<p>Open Locket, try the feature, then <a href="http://locket-local.test/status">refresh this page</a>.</p>';
-    DIAGNOSTIC_EVENTS.forEach(function (label, index) {
+    function eventCard(label, index) {
       var value = readDiagnostic(index);
-      html += '<article>' + label + '<br><b>' + (value ? 'OBSERVED ' + value.count : 'NOT OBSERVED') + '</b>' +
+      return '<article>' + label + '<br><b>' + (value ? 'OBSERVED ' + value.count : 'NOT OBSERVED') + '</b>' +
         (value ? '<br><small>Last seen (UTC): ' + value.last + '</small>' : '') + '</article>';
+    }
+    ["revenuecat patched", "media request cache cleared", "media patched"].forEach(function (label) {
+      html += eventCard(label, DIAGNOSTIC_EVENTS.indexOf(label));
     });
-    html += '<p>Only fixed event labels, counts and timestamps are kept on this device. No request data is saved.</p></html>';
+    html += '<h2>Media response details</h2>';
+    var detailCount = 0;
+    DIAGNOSTIC_EVENTS.forEach(function (label, index) {
+      if (/^media (state |missing |invalid |unsupported )/.test(label) && readDiagnostic(index)) {
+        html += eventCard(label, index);
+        detailCount++;
+      }
+    });
+    if (!detailCount) html += '<p>No detailed media rejection recorded.</p>';
+    html += '<details><summary>All diagnostic events</summary>';
+    DIAGNOSTIC_EVENTS.forEach(function (label, index) {
+      html += eventCard(label, index);
+    });
+    html += '</details><p>Only fixed event labels, counts and timestamps are kept on this device. No request data is saved.</p></html>';
     return { response: {
       status: 200,
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
@@ -119,7 +139,24 @@
   }
 
   function mediaConfig(body) {
-    if (!isObject(body) || !isObject(body.entries)) return false;
+    if (!isObject(body)) {
+      diagnostic("media invalid root");
+      return false;
+    }
+    // Firebase NO_CHANGE deliberately omits the full template. Do not turn it
+    // into a partial UPDATE, which could discard unrelated cached parameters.
+    if (body.state !== "UPDATE") {
+      if (["NO_CHANGE", "EMPTY_CONFIG", "NO_TEMPLATE"].indexOf(body.state) >= 0) {
+        diagnostic("media state " + body.state);
+      } else {
+        diagnostic(body.state === undefined ? "media missing state" : "media unsupported state");
+      }
+      return false;
+    }
+    if (!isObject(body.entries)) {
+      diagnostic(body.entries === undefined ? "media missing entries" : "media invalid entries");
+      return false;
+    }
     var entries = body.entries;
     // Read all nested values before writing; invalid schemas pass through.
     var gates = configObject(entries, "feature_gates");
@@ -127,7 +164,10 @@
     var camera = configObject(entries, "camera");
     var roll = configObject(entries, "camera_roll");
     var recording = configObject(entries, "camera_video_recording");
-    if (recording.gold !== undefined && !isObject(recording.gold)) return false;
+    if (recording.gold !== undefined && !isObject(recording.gold)) {
+      diagnostic("media invalid recording");
+      return false;
+    }
 
     ["camera_roll", "longer_video", "video"].forEach(function (key) {
       gates[key] = "enabled";
@@ -167,11 +207,20 @@
     }
     diagnostic(response ? "hook response" : "hook request");
     if (request && /^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/[^#]+$/.test(request.url || "")) {
-      if (successful(response) && typeof response.body === "string") {
+      if (!response) {
+        var mediaHeaders = {};
+        Object.keys(request.headers || {}).forEach(function (key) {
+          if (!/^(if-none-match|if-modified-since)$/i.test(key)) mediaHeaders[key] = request.headers[key];
+        });
+        result = { headers: mediaHeaders };
+        diagnostic("media request cache cleared");
+      } else if (successful(response) && typeof response.body === "string") {
         var remoteBody = JSON.parse(response.body);
         if (mediaConfig(remoteBody)) {
           result = { body: JSON.stringify(remoteBody) };
           diagnostic("media patched");
+        } else if (isObject(remoteBody) && ["NO_CHANGE", "EMPTY_CONFIG", "NO_TEMPLATE"].indexOf(remoteBody.state) >= 0) {
+          diagnostic("media response without full update");
         } else {
           diagnostic("media skipped schema");
         }
